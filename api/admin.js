@@ -17,7 +17,7 @@
  *   POST   accounts                  créer un compte                          (administrateur, ou premier accès)
  *   POST   accounts/:username        { action: reset | disable | enable | role, role }   (administrateur)
  *   GET    invitations               liens d'invitation en attente            (administrateur)
- *   POST   invitations               créer un lien d'invitation { role, note } (administrateur)
+ *   POST   invitations               créer un lien d'invitation { role, note }, 10 comptes au plus (administrateur)
  *   DELETE invitations/:id            annuler un lien d'invitation             (administrateur)
  *   POST   invite                    { token } : vérifier un lien ; { token, username, name, password } : créer son compte
  *   GET    journal                   dernières actions                        (administrateur)
@@ -39,9 +39,9 @@ const strip = ({ uploadTokenHash, lookupHash, finalTokenHash, codeSealed, pendin
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const logBlock = (key, reason) => logEvent(null, "adresse IP bloquée", key, reason);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
-/* Invitations : lien à usage unique, valable 72 heures, qui permet à une personne de créer elle-même son compte
+/* Invitations : lien valable 72 heures et pour 10 comptes au plus, qui permet à chacun de créer lui-même son compte
    avec le rôle choisi par l'administrateur. Seule l'empreinte du jeton est gardée (invitations/<empreinte>.json). */
-const INVITE_HOURS = 72;
+const INVITE_HOURS = 72, INVITE_USES = 10;
 const HASH_RE = /^[0-9a-f]{64}$/;
 const invitePath = (hash) => `invitations/${hash}.json`;
 async function readInvite(token) {
@@ -277,10 +277,10 @@ export default {
           if (!ROLES.includes(b.role)) return fail("Rôle inconnu.", 400);
           const note = String(b.note || "").trim().slice(0, 80);
           const token = newToken(), now = new Date();
-          const inv = { role: b.role, note, createdBy: r.user.username, createdAt: now.toISOString(),
+          const inv = { role: b.role, note, maxUses: INVITE_USES, uses: 0, usedBy: [], createdBy: r.user.username, createdAt: now.toISOString(),
             expiresAt: new Date(now.getTime() + INVITE_HOURS * 3600 * 1000).toISOString() };
           await writeJSON(invitePath(tokenHash("ztf-invitation:" + token)), inv);
-          await logEvent(r.user, "invitation créée", note, `${ROLE_LABELS[b.role]} · valable ${INVITE_HOURS} h`);
+          await logEvent(r.user, "invitation créée", note, `${ROLE_LABELS[b.role]} · ${INVITE_USES} comptes au plus · valable ${INVITE_HOURS} h`);
           return json({ token, ...inv }, 201);
         }
         if (seg[1] && m === "DELETE") {
@@ -303,18 +303,20 @@ export default {
           return (await strike(req, "login", logBlock)) || fail("Ce lien d'invitation n'est plus valable (déjà utilisé, annulé ou expiré). Demandez-en un nouveau à un administrateur.", 410);
         }
         const { hash, inv } = found;
-        if (!b.username) return json({ role: inv.role, roleLabel: ROLE_LABELS[inv.role], note: inv.note, expiresAt: inv.expiresAt });
+        const maxUses = inv.maxUses || 1, uses = inv.uses || 0;
+        if (!b.username) return json({ role: inv.role, roleLabel: ROLE_LABELS[inv.role], note: inv.note, expiresAt: inv.expiresAt, remaining: maxUses - uses });
         const username = String(b.username || "").trim().toLowerCase(), name = String(b.name || "").trim().slice(0, 80), password = String(b.password || "");
         if (!USERNAME_RE.test(username)) return fail("Identifiant : 3 à 32 caractères, lettres minuscules, chiffres, point, tiret ou trait bas.", 400);
         if (!name) return fail("Nom obligatoire.", 400);
         if (password.length < MIN_PASSWORD) return fail(`Mot de passe : au moins ${MIN_PASSWORD} caractères.`, 400);
         if (await readAccount(username)) return fail("Cet identifiant existe déjà : choisissez-en un autre.", 409);
-        // Le lien ne sert qu'une fois : on l'efface avant de créer le compte.
-        await deletePaths([invitePath(hash)]);
+        // Une utilisation de plus ; à la dernière, le lien est effacé (avant la création du compte).
+        if (uses + 1 >= maxUses) await deletePaths([invitePath(hash)]);
+        else await writeJSON(invitePath(hash), { ...inv, uses: uses + 1, usedBy: [...(inv.usedBy || []), username] });
         const a = { username, name, role: inv.role, passHash: await hashPassword(password), active: true, mustChange: false, version: 1,
           createdAt: new Date().toISOString(), createdBy: inv.createdBy, invited: true };
         await saveAccount(a);
-        await logEvent({ username }, "compte créé par invitation", username, `${name} · ${ROLE_LABELS[inv.role]} · invité par ${inv.createdBy}`);
+        await logEvent({ username }, "compte créé par invitation", username, `${name} · ${ROLE_LABELS[inv.role]} · invité par ${inv.createdBy} · lien utilisé ${uses + 1}/${maxUses}`);
         return json({ token: makeToken({ u: a.username, v: a.version }), user: publicAccount(a) }, 201);
       }
 

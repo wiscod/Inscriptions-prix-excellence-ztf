@@ -165,14 +165,14 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     </div>
     <div class="card">
       <h2>Inviter une personne par lien</h2>
-      <p class="hint">La personne ouvre le lien et choisit elle-même son identifiant et son mot de passe. Le lien sert une seule fois et expire au bout de 72 heures.</p>
+      <p class="hint">Chaque personne qui ouvre le lien choisit elle-même son identifiant et son mot de passe. Un lien permet de créer 10 comptes au plus, tous avec le rôle choisi, et expire au bout de 72 heures.</p>
       <form class="form-inline" id="newInv">
         <input id="iNote" placeholder="Pour qui ? ex. Mme Ngono (facultatif)" maxlength="80">
         <select id="iRole"><option value="lecteur">Lecteur</option><option value="gestionnaire">Gestionnaire</option><option value="administrateur">Administrateur</option></select>
         <button class="btn primary">Créer le lien</button>
       </form>
       <p class="err" id="invErr"></p>
-      <div class="note" id="invBox" hidden><p style="margin:0 0 6px">Lien à transmettre à la personne (il ne sera plus affiché) :</p>
+      <div class="note" id="invBox" hidden><p style="margin:0 0 6px">Lien à transmettre (il ne sera plus affiché ; 10 comptes au plus) :</p>
         <div class="form-inline"><input id="invLink" readonly style="flex:1;min-width:220px"><button class="btn small" type="button" id="invCopy">Copier</button></div></div>
       <div id="invList"></div>
     </div>
@@ -643,10 +643,10 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       r.invitations.forEach(function (inv) {
         var row = document.createElement("div"); row.className = "inv-row";
         var t = document.createElement("span");
-        t.textContent = "Invitation " + ROLE[inv.role].toLowerCase() + (inv.note ? " pour " + inv.note : "") + " · créée par " + inv.createdBy + " · expire le " + fmt(inv.expiresAt);
+        t.textContent = "Invitation " + ROLE[inv.role].toLowerCase() + (inv.note ? " pour " + inv.note : "") + " · " + ((inv.maxUses || 1) - (inv.uses || 0)) + " utilisation(s) restante(s) sur " + (inv.maxUses || 1) + (inv.usedBy && inv.usedBy.length ? " (déjà : " + inv.usedBy.join(", ") + ")" : "") + " · créée par " + inv.createdBy + " · expire le " + fmt(inv.expiresAt);
         var b = document.createElement("button"); b.type = "button"; b.className = "btn small"; b.textContent = "Annuler le lien";
         b.addEventListener("click", async function () {
-          if (!confirm("Annuler ce lien d'invitation ? Il ne permettra plus de créer un compte.")) return;
+          if (!confirm("Annuler ce lien d'invitation ? Il ne permettra plus de créer de compte (les comptes déjà créés restent).")) return;
           try { await api("invitations/" + inv.id, { method: "DELETE" }); loadInvites(); } catch (e) { if (e.message !== "401") alert(e.message); }
         });
         row.appendChild(t); row.appendChild(b); box.appendChild(row);
