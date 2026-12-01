@@ -21,7 +21,7 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DIST = join(ROOT, "dist");
 Object.assign(process.env, {
   R2_ACCOUNT_ID: "local", R2_ACCESS_KEY_ID: "local", R2_SECRET_ACCESS_KEY: "local", R2_BUCKET: "ztf",
-  R2_ENDPOINT: `http://localhost:${PORT}/r2`, ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || "mot-de-passe-local", SESSION_SECRET: "local",
+  R2_ENDPOINT: `http://localhost:${PORT}/r2`, ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || "mot-de-passe-local", SESSION_SECRET: "secret-de-session-local-pour-les-tests-0123456789",
 });
 
 const store = new Map();   // clé → { body: Buffer, type, at }
@@ -39,6 +39,7 @@ function route(pathname) {
   if (pathname.startsWith("/api/admin")) return ["admin.js", "route=" + encodeURIComponent(pathname.replace(/^\/api\/admin\/?/, ""))];
   if (pathname === "/api/dossiers") return ["dossiers/index.js"];
   if (/^\/api\/dossiers\/[^/]+\/finalize$/.test(pathname)) return ["dossiers/[id]/finalize.js"];
+  if (/^\/api\/dossiers\/[^/]+\/edit$/.test(pathname)) return ["dossiers/[id]/edit.js"];
   if (/^\/api\/dossiers\/[^/]+\/files\//.test(pathname)) return ["dossiers/[id]/files/[field]/[index]/[chunk].js"];
   if (pathname === "/api/lookup") return ["lookup.js"];
   return null;
