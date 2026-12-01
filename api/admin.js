@@ -16,12 +16,16 @@
  *   GET    accounts                  liste des comptes                        (administrateur)
  *   POST   accounts                  créer un compte                          (administrateur, ou premier accès)
  *   POST   accounts/:username        { action: reset | disable | enable | role, role }   (administrateur)
+ *   GET    invitations               liens d'invitation en attente            (administrateur)
+ *   POST   invitations               créer un lien d'invitation { role, note } (administrateur)
+ *   DELETE invitations/:id            annuler un lien d'invitation             (administrateur)
+ *   POST   invite                    { token } : vérifier un lien ; { token, username, name, password } : créer son compte
  *   GET    journal                   dernières actions                        (administrateur)
  *   POST   migrate                   recopie Vercel Blob → Cloudflare R2, par lots (en-tête x-migrate-secret = ADMIN_PASSWORD)
  */
 import {
   ID_RE, MIME, USE_R2, chunkPath, deletePaths, editPath, fail, filePath, json, listAll, lookupPath, pendingPath, readJSON, readStream, recordPath,
-  safeEqual, signedUrl, writeBytes,
+  newToken, safeEqual, signedUrl, tokenHash, writeBytes, writeJSON,
 } from "../lib/common.js";
 import { get as blobGet, list as blobList } from "@vercel/blob";
 import {
@@ -35,6 +39,20 @@ const strip = ({ uploadTokenHash, lookupHash, finalTokenHash, codeSealed, pendin
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const logBlock = (key, reason) => logEvent(null, "adresse IP bloquée", key, reason);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
+/* Invitations : lien à usage unique, valable 72 heures, qui permet à une personne de créer elle-même son compte
+   avec le rôle choisi par l'administrateur. Seule l'empreinte du jeton est gardée (invitations/<empreinte>.json). */
+const INVITE_HOURS = 72;
+const HASH_RE = /^[0-9a-f]{64}$/;
+const invitePath = (hash) => `invitations/${hash}.json`;
+async function readInvite(token) {
+  const t = String(token || "");
+  if (t.length < 20 || t.length > 100) return null;
+  const hash = tokenHash("ztf-invitation:" + t);
+  const inv = await readJSON(invitePath(hash));
+  if (!inv) return null;
+  if (Date.parse(inv.expiresAt) < Date.now()) { await deletePaths([invitePath(hash)]); return null; }
+  return { hash, inv };
+}
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
 /** Ce qu'il faut au navigateur pour mettre un dossier dans un ZIP : la fiche (ou juste le nom) et chaque pièce. */
 async function downloadItem(d, what, ttl) {
@@ -239,6 +257,65 @@ export default {
           return json({ account: publicAccount(a), tempPassword: temp });
         }
         return fail("Méthode non autorisée.", 405);
+      }
+
+      /* ---------- Invitations ---------- */
+      if (seg[0] === "invitations") {
+        const r = await requireUser(req, "administrateur"); if (r.error) return r.error;
+        if (!seg[1] && m === "GET") {
+          const now = Date.now(), live = [], expired = [];
+          for (const b of await listAll("invitations/")) {
+            const inv = await readJSON(b.pathname);
+            if (!inv) continue;
+            if (Date.parse(inv.expiresAt) < now) expired.push(b.pathname); else live.push({ id: b.pathname.slice(12, -5), ...inv });
+          }
+          if (expired.length) await deletePaths(expired);
+          return json({ invitations: live.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
+        }
+        if (!seg[1] && m === "POST") {
+          const b = await body(req);
+          if (!ROLES.includes(b.role)) return fail("Rôle inconnu.", 400);
+          const note = String(b.note || "").trim().slice(0, 80);
+          const token = newToken(), now = new Date();
+          const inv = { role: b.role, note, createdBy: r.user.username, createdAt: now.toISOString(),
+            expiresAt: new Date(now.getTime() + INVITE_HOURS * 3600 * 1000).toISOString() };
+          await writeJSON(invitePath(tokenHash("ztf-invitation:" + token)), inv);
+          await logEvent(r.user, "invitation créée", note, `${ROLE_LABELS[b.role]} · valable ${INVITE_HOURS} h`);
+          return json({ token, ...inv }, 201);
+        }
+        if (seg[1] && m === "DELETE") {
+          if (!HASH_RE.test(seg[1])) return fail("Invitation inconnue.", 400);
+          const inv = await readJSON(invitePath(seg[1]));
+          if (!inv) return fail("Invitation introuvable (déjà utilisée, annulée ou expirée).", 410);
+          await deletePaths([invitePath(seg[1])]);
+          await logEvent(r.user, "invitation annulée", inv.note, ROLE_LABELS[inv.role]);
+          return json({ deleted: seg[1] });
+        }
+        return fail("Méthode non autorisée.", 405);
+      }
+      if (seg[0] === "invite" && m === "POST") {
+        // Sans session : le jeton du lien fait office d'autorisation. Les essais de jetons inconnus comptent comme des connexions refusées.
+        const blocked = await blockedResponse(req); if (blocked) return blocked;
+        const b = await body(req);
+        const found = await readInvite(b.token);
+        if (!found) {
+          await wait(500);
+          return (await strike(req, "login", logBlock)) || fail("Ce lien d'invitation n'est plus valable (déjà utilisé, annulé ou expiré). Demandez-en un nouveau à un administrateur.", 410);
+        }
+        const { hash, inv } = found;
+        if (!b.username) return json({ role: inv.role, roleLabel: ROLE_LABELS[inv.role], note: inv.note, expiresAt: inv.expiresAt });
+        const username = String(b.username || "").trim().toLowerCase(), name = String(b.name || "").trim().slice(0, 80), password = String(b.password || "");
+        if (!USERNAME_RE.test(username)) return fail("Identifiant : 3 à 32 caractères, lettres minuscules, chiffres, point, tiret ou trait bas.", 400);
+        if (!name) return fail("Nom obligatoire.", 400);
+        if (password.length < MIN_PASSWORD) return fail(`Mot de passe : au moins ${MIN_PASSWORD} caractères.`, 400);
+        if (await readAccount(username)) return fail("Cet identifiant existe déjà : choisissez-en un autre.", 409);
+        // Le lien ne sert qu'une fois : on l'efface avant de créer le compte.
+        await deletePaths([invitePath(hash)]);
+        const a = { username, name, role: inv.role, passHash: await hashPassword(password), active: true, mustChange: false, version: 1,
+          createdAt: new Date().toISOString(), createdBy: inv.createdBy, invited: true };
+        await saveAccount(a);
+        await logEvent({ username }, "compte créé par invitation", username, `${name} · ${ROLE_LABELS[inv.role]} · invité par ${inv.createdBy}`);
+        return json({ token: makeToken({ u: a.username, v: a.version }), user: publicAccount(a) }, 201);
       }
 
       if (seg[0] === "journal" && m === "GET") {

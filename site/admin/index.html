@@ -66,6 +66,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 .btn.danger{background:var(--paper);border-color:var(--danger);color:var(--danger)}.btn.danger:hover{background:#fdecea}
 .net{position:sticky;top:0;z-index:20;margin:0;padding:8px 16px;text-align:center;font-weight:600;background:#fff3c4;color:#5c3d00;border-bottom:1px solid var(--line)}
 .dl-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:14px 0 4px;padding:10px 12px;background:#fffcf4;border:1px solid var(--line);border-radius:10px}
+.hint{margin:0 0 10px;color:var(--muted);font-size:.88rem}
+.inv-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}
 .dl-msg{color:var(--muted);font-size:.85rem;align-self:center}
 [hidden]{display:none!important}
 </style>
@@ -100,6 +102,20 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   <button class="btn primary">Créer mon compte</button>
 </form>
 
+<!-- Création de son compte à partir d'un lien d'invitation (/admin/#invitation=…) -->
+<form class="panel" id="invite" hidden>
+  <h1>Créer votre compte</h1>
+  <p id="iWhy">Vérification du lien…</p>
+  <div id="iFields" hidden>
+    <label for="iUser">Identifiant (pour vous connecter)</label><input id="iUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. a.ngono" required>
+    <label for="iName">Nom et prénom</label><input id="iName" autocomplete="name" required>
+    <label for="iPw">Mot de passe (8 caractères au moins)</label><input id="iPw" type="password" autocomplete="new-password" required>
+    <label for="iPw2">Confirmer le mot de passe</label><input id="iPw2" type="password" autocomplete="new-password" required>
+  </div>
+  <p class="err" id="iErr"></p>
+  <div class="acts"><button class="btn primary" id="iGo" hidden>Créer mon compte</button><button class="btn" type="button" id="iLogin">J'ai déjà un compte</button></div>
+</form>
+
 <!-- Changement de mot de passe (obligatoire après un mot de passe provisoire) -->
 <form class="panel" id="pwForm" hidden>
   <h1>Choisir un nouveau mot de passe</h1>
@@ -123,13 +139,13 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       <input id="q" type="search" placeholder="Rechercher : nom, numéro, école, ville, téléphone…">
       <select id="fStatus"><option value="soumis">Dossiers envoyés</option><option value="en_cours">Envois inachevés</option><option value="">Tous les états</option></select>
       <select id="fCycle"><option value="">Secondaire et supérieur</option><option value="secondary">Secondaire</option><option value="higher">Supérieur</option></select>
-      <select id="fNew"><option value="">Toutes les écoles</option><option value="new">Écoles à vérifier (hors liste)</option></select>
+      <select id="fSchool"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles de la liste</option><option value="new">Écoles à vérifier (hors liste)</option></select>
       <button class="btn" id="csv">Exporter en CSV</button>
       <button class="btn" id="batch" hidden>Télécharger les dossiers (ZIP)</button>
       <span class="count" id="count"></span>
     </div>
     <div class="tablewrap"><table>
-      <thead><tr><th>Reçu le</th><th>N° de dossier</th><th>Nom</th><th>Prénom</th><th>Téléphone</th><th>Cycle</th><th>Classe / niveau</th><th>Série / domaine</th><th>École</th><th>Moyenne</th><th>Fichiers</th><th>État</th></tr></thead>
+      <thead><tr><th title="Numéro dans la liste affichée">N°</th><th>Reçu le</th><th>N° de dossier</th><th>Nom</th><th>Prénom</th><th>Téléphone</th><th>Cycle</th><th>Classe / niveau</th><th>Série / domaine</th><th>École</th><th>Moyenne</th><th>Fichiers</th><th>État</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
     <div class="more"><button class="btn" id="more" hidden>Charger les dossiers suivants</button></div>
@@ -141,11 +157,24 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       <form class="form-inline" id="newAcc">
         <input id="nUser" placeholder="Identifiant, ex. a.ngono" autocapitalize="none" spellcheck="false" required>
         <input id="nName" placeholder="Nom et prénom" required>
-        <select id="nRole"><option value="lecteur">Lecteur : voit et télécharge</option><option value="gestionnaire">Gestionnaire : peut aussi supprimer</option><option value="administrateur">Administrateur : gère aussi les comptes</option></select>
+        <select id="nRole"><option value="lecteur">Lecteur : consulte les dossiers et les pièces</option><option value="gestionnaire">Gestionnaire : télécharge en ZIP et peut supprimer</option><option value="administrateur">Administrateur : gère aussi les comptes</option></select>
         <button class="btn primary">Créer</button>
       </form>
       <p class="err" id="accErr"></p>
       <div class="note" id="tempBox" hidden></div>
+    </div>
+    <div class="card">
+      <h2>Inviter une personne par lien</h2>
+      <p class="hint">La personne ouvre le lien et choisit elle-même son identifiant et son mot de passe. Le lien sert une seule fois et expire au bout de 72 heures.</p>
+      <form class="form-inline" id="newInv">
+        <input id="iNote" placeholder="Pour qui ? ex. Mme Ngono (facultatif)" maxlength="80">
+        <select id="iRole"><option value="lecteur">Lecteur</option><option value="gestionnaire">Gestionnaire</option><option value="administrateur">Administrateur</option></select>
+        <button class="btn primary">Créer le lien</button>
+      </form>
+      <p class="err" id="invErr"></p>
+      <div class="note" id="invBox" hidden><p style="margin:0 0 6px">Lien à transmettre à la personne (il ne sera plus affiché) :</p>
+        <div class="form-inline"><input id="invLink" readonly style="flex:1;min-width:220px"><button class="btn small" type="button" id="invCopy">Copier</button></div></div>
+      <div id="invList"></div>
     </div>
     <div class="tablewrap"><table>
       <thead><tr><th>Identifiant</th><th>Nom</th><th>Rôle</th><th>État</th><th>Créé le</th><th>Actions</th></tr></thead>
@@ -187,6 +216,10 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     ["Motivation", [["motivation", "Texte du candidat"]]]
   ];
   var FILE_LABELS = { transcripts: "Relevés de notes et bulletins", diplomas: "Diplômes et relevés d'examens", otherfiles: "Documents complémentaires" };
+  // Les 5 écoles qui ont leur page (/enspy, /fmsb, /enset, /polytech-douala, /udm) : identifiants de la liste officielle,
+  // les mêmes que dans scripts/pages-ecoles.mjs. Le filtre « École » de la liste des dossiers s'en sert.
+  var PARTNERS = {};
+  Array.prototype.forEach.call(document.querySelectorAll("#fSchool optgroup option"), function (o) { PARTNERS[o.value] = o.textContent; });
   var CYCLE = { secondary: "Secondaire", higher: "Supérieur" };
   var GENDER = { male: "Homme", female: "Femme" };
   var ZL = window.ZTF_LISTS;
@@ -239,8 +272,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 
   /* ---------- Écrans ---------- */
   function screen(id) {
-    ["login", "boot", "pwForm", "app"].forEach(function (s) { $(s).hidden = s !== id; });
-    $("who").hidden = !me || id === "login";
+    ["login", "boot", "pwForm", "app", "invite"].forEach(function (s) { $(s).hidden = s !== id; });
+    $("who").hidden = !me || id === "login" || id === "invite";
   }
   function startSession(t, user) {
     token = t; me = user; save(t);
@@ -279,11 +312,13 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     return v == null ? "" : String(v);
   }
   function filtered() {
-    var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value, cy = $("fCycle").value, nw = $("fNew").value;
+    var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value, cy = $("fCycle").value, sc = $("fSchool").value;
     return items.filter(function (d) {
       if (st && d.status !== st) return false;
       if (cy && d.fields.cycle !== cy) return false;
-      if (nw && !d.fields.school_is_new) return false;
+      if (sc === "new" && !d.fields.school_is_new) return false;
+      if (sc === "autres" && (d.fields.school_is_new || PARTNERS[d.fields.school_id])) return false;
+      if (sc && sc !== "new" && sc !== "autres" && d.fields.school_id !== sc) return false;
       if (!q) return true;
       var f = d.fields;
       return [d.id, f.last_name, f.first_name, f.institution_name, f.city, f.email, f.phone, value(d, "level")].join(" ").toLowerCase().indexOf(q) >= 0;
@@ -292,9 +327,9 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   function render() {
     var list = filtered(), tb = $("rows");
     tb.innerHTML = "";
-    list.forEach(function (d) {
+    list.forEach(function (d, i) {
       var tr = document.createElement("tr"), f = d.fields;
-      [fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", value(d, "level"), value(d, "field_of_study"), f.institution_name + (f.school_is_new ? " (à vérifier)" : ""), value(d, "average"), String(d.files.length)]
+      [String(i + 1), fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", value(d, "level"), value(d, "field_of_study"), f.institution_name + (f.school_is_new ? " (à vérifier)" : ""), value(d, "average"), String(d.files.length)]
         .forEach(function (v) { var td = document.createElement("td"); td.textContent = v || ""; tr.appendChild(td); });
       var td = document.createElement("td"), s = document.createElement("span");
       s.className = "tag " + (d.status === "soumis" ? "ok" : "wait"); s.textContent = d.status === "soumis" ? "Envoyé" : "Inachevé";
@@ -571,14 +606,15 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     var btn = $("csv"); btn.disabled = true;
     try {
       while (items.length < total) { btn.textContent = "Chargement " + items.length + " / " + total + "…"; await load(false); }
-      var cols = [["id", "N° de dossier"], ["status", "État"], ["submittedAt", "Envoyé le"]];
+      var cols = [["n", "N°"], ["id", "N° de dossier"], ["status", "État"], ["submittedAt", "Envoyé le"]];
       LABELS.forEach(function (g) { g[1].forEach(function (p) { cols.push(["f:" + p[0], p[1]]); }); });
       Object.keys(FILE_LABELS).forEach(function (k) { cols.push(["files:" + k, FILE_LABELS[k] + " (fichiers)"]); });
       var cell = function (v) { v = v == null ? "" : String(v); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
       var rows = filtered(), lines = [cols.map(function (c) { return cell(c[1]); }).join(";")];
-      rows.forEach(function (d) {
+      rows.forEach(function (d, i) {
         lines.push(cols.map(function (c) {
           var k = c[0];
+          if (k === "n") return String(i + 1);
           if (k.indexOf("f:") === 0) return cell(value(d, k.slice(2)));
           if (k.indexOf("files:") === 0) return cell(d.files.filter(function (f) { return f.field === k.slice(6); }).map(function (f) { return f.name; }).join(" | "));
           return cell(k === "submittedAt" ? fmt(d.submittedAt) : k === "status" ? (d.status === "soumis" ? "Envoyé" : "Inachevé") : d[k]);
@@ -599,7 +635,39 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       Object.assign(document.createElement("code"), { textContent: pw }),
       ". Transmettez-le à la personne : il ne sera plus affiché, et elle devra le changer à sa première connexion.");
   }
+  /* ---------- Invitations ---------- */
+  async function loadInvites() {
+    var box = $("invList"); box.innerHTML = "";
+    try {
+      var r = await api("invitations");
+      r.invitations.forEach(function (inv) {
+        var row = document.createElement("div"); row.className = "inv-row";
+        var t = document.createElement("span");
+        t.textContent = "Invitation " + ROLE[inv.role].toLowerCase() + (inv.note ? " pour " + inv.note : "") + " · créée par " + inv.createdBy + " · expire le " + fmt(inv.expiresAt);
+        var b = document.createElement("button"); b.type = "button"; b.className = "btn small"; b.textContent = "Annuler le lien";
+        b.addEventListener("click", async function () {
+          if (!confirm("Annuler ce lien d'invitation ? Il ne permettra plus de créer un compte.")) return;
+          try { await api("invitations/" + inv.id, { method: "DELETE" }); loadInvites(); } catch (e) { if (e.message !== "401") alert(e.message); }
+        });
+        row.appendChild(t); row.appendChild(b); box.appendChild(row);
+      });
+    } catch (e) { if (e.message !== "401") box.textContent = "Invitations : " + e.message; }
+  }
+  var inviteToken = "";
+  function inviteFromHash() { var m = location.hash.match(/[#&]invitation=([A-Za-z0-9_-]{20,100})/); return m ? m[1] : ""; }
+  async function openInvite(t) {
+    inviteToken = t; screen("invite"); $("iFields").hidden = true; $("iGo").hidden = true; $("iErr").textContent = "";
+    try {
+      var res = await fetch("/api/admin/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: t }) });
+      var d = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(d.error || res.status);
+      $("iWhy").textContent = "Vous êtes invité(e) avec le rôle « " + d.roleLabel + " »" + (d.note ? " (" + d.note + ")" : "") + ". Le lien est valable jusqu'au " + fmt(d.expiresAt) + ".";
+      $("iFields").hidden = false; $("iGo").hidden = false; $("iUser").focus();
+    } catch (e) { $("iWhy").textContent = ""; $("iErr").textContent = e.message; }
+  }
+
   async function loadAccounts() {
+    loadInvites();
     var tb = $("accRows"); tb.innerHTML = "<tr><td colspan=6>Chargement…</td></tr>";
     try {
       var r = await api("accounts"); tb.innerHTML = "";
@@ -679,6 +747,36 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       startSession(d.token, d.user);
     } catch (err) { if (err.message !== "401") $("pwErr").textContent = err.message; }
   });
+  $("newInv").addEventListener("submit", async function (e) {
+    e.preventDefault(); $("invErr").textContent = "";
+    try {
+      var r = await api("invitations", { method: "POST", body: { role: $("iRole").value, note: $("iNote").value } });
+      $("invLink").value = location.origin + "/admin/#invitation=" + r.token;
+      $("invBox").hidden = false; $("iNote").value = ""; $("invLink").select(); loadInvites();
+    } catch (err) { if (err.message !== "401") $("invErr").textContent = err.message; }
+  });
+  $("invCopy").addEventListener("click", function () {
+    var v = $("invLink").value;
+    (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { $("invCopy").textContent = "Copié"; setTimeout(function () { $("invCopy").textContent = "Copier"; }, 1500); },
+      function () { $("invLink").select(); document.execCommand("copy"); });
+  });
+  $("invite").addEventListener("submit", async function (e) {
+    e.preventDefault(); $("iErr").textContent = "";
+    if ($("iPw").value !== $("iPw2").value) { $("iErr").textContent = "Les deux mots de passe ne sont pas identiques."; return; }
+    $("iGo").disabled = true;
+    try {
+      var res = await fetch("/api/admin/invite", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: inviteToken, username: $("iUser").value, name: $("iName").value, password: $("iPw").value }) });
+      var d = await res.json().catch(function () { return {}; });
+      if (!res.ok) throw new Error(d.error || res.status);
+      history.replaceState(null, "", location.pathname); inviteToken = "";
+      ["iPw", "iPw2"].forEach(function (i) { $(i).value = ""; });
+      startSession(d.token, d.user);
+    } catch (err) { $("iErr").textContent = err.message; }
+    finally { $("iGo").disabled = false; }
+  });
+  $("iLogin").addEventListener("click", function () { history.replaceState(null, "", location.pathname); inviteToken = ""; screen("login"); });
+
   $("newAcc").addEventListener("submit", async function (e) {
     e.preventDefault(); $("accErr").textContent = "";
     try {
@@ -695,15 +793,17 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   $("batch").addEventListener("click", openBatch);
   $("bGo").addEventListener("click", runBatch);
   $("bClose").addEventListener("click", function () { $("batchDlg").close(); });
-  ["q", "fStatus", "fCycle", "fNew"].forEach(function (id) { $(id).addEventListener("input", render); });
+  ["q", "fStatus", "fCycle", "fSchool"].forEach(function (id) { $(id).addEventListener("input", render); });
   $("jq").addEventListener("input", renderJournal);
   $("jReload").addEventListener("click", loadJournal);
   document.querySelectorAll("[data-tab]").forEach(function (b) { b.addEventListener("click", function () { tab(b.dataset.tab); }); });
   $("dlgClose").addEventListener("click", function () { $("dlg").close(); });
 
   // Reprise d'une session ouverte dans cet onglet
+  var invited = inviteFromHash();
   token = saved();
-  if (token) api("me").then(function (r) { startSession(token, r.user); }).catch(function () { logout(); });
+  if (invited) openInvite(invited);
+  else if (token) api("me").then(function (r) { startSession(token, r.user); }).catch(function () { logout(); });
   else screen("login");
 })();
 </script>
