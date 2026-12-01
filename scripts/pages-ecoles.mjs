@@ -1,7 +1,7 @@
 // Génère les pages de candidature par école (site/<école>/index.html, servies à /<école>/).
 // Chaque page = site/index.html (affiche de gauche, formulaire, envoi réel) dont l'en-tête de droite
 // est remplacé par celui de la maquette 2 « Bandeau photo » : logo de l'école et logo du prix,
-// « CANDIDATURE <ÉCOLE> », date limite, audition, lieu, sur une photo de l'école.
+// « CANDIDATURE <ÉCOLE> » et le nom de l'école, sur une photo de l'école.
 // À relancer après toute modification de site/index.html :
 //   node scripts/pages-ecoles.mjs
 // Pour ajouter une école : une entrée dans SCHOOLS, ses images dans site/img/ecoles/
@@ -99,11 +99,6 @@ for (const s of SCHOOLS) {
         </div>
         <h1 class="title"><span class="k" data-i18n="e.apply"></span> <span class="s" translate="no">${s.short}</span></h1>
         <p class="school-name">${s.names.map((k) => `<span data-i18n="${k}"></span>`).join(" · ")}</p>
-        <div class="card"><ul class="facts">
-          <li><span class="l" data-i18n="e.deadline"></span> <b class="v" data-i18n="e.deadline.v"></b></li>
-          <li><span class="l" data-i18n="e.audition"></span> <span class="tbd" data-i18n="e.tbd"></span></li>
-          <li><span class="l" data-i18n="e.venue"></span> <span class="tbd" data-i18n="e.tbd"></span></li>
-        </ul></div>
       </div>
     </header>
 `;

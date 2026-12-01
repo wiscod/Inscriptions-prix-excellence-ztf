@@ -10,8 +10,6 @@
     "a.edition": ["6e édition", "6th edition"],
     "a.seminar": ["Séminaire sur l'excellence académique · Acte IX", "Seminar on academic excellence · Act IX"],
     "a.apply": ["Candidature", "Application"],
-    "a.until": ["Postuler jusqu'au", "Apply by"],
-    "a.until.date": ["28 Nov 2026", "28 Nov 2026"],
     "a.date": ["12 déc.", "12 Dec"], "a.year": ["2026", "2026"],
     "a.time": ["08h00", "8:00 am"], "a.city": ["Yaoundé", "Yaoundé"],
     "a.venue": ["Palais des Sports", "Palais des Sports"],
