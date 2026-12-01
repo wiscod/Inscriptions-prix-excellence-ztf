@@ -26,8 +26,35 @@ main{padding:16px;max-width:1400px;margin:auto}
 .panel p{margin:0;color:var(--muted)}
 .panel label{font-weight:600;font-size:.85rem;margin-top:4px}
 .panel .fields{display:grid;gap:6px}.panel .fields label{margin-top:8px}.panel .fields input{width:100%;box-sizing:border-box}
-.panel .role-tag{justify-self:start;margin:0;padding:4px 12px;border-radius:999px;background:var(--navy);color:var(--gold-l);font-weight:700;font-size:.9rem}
-.invite-acts{margin-top:10px}.invite-acts .btn{flex:1 1 auto}
+/* Page « Créer votre compte » (lien d'invitation) */
+#invite{max-width:448px;padding:30px 30px 24px;gap:0;box-shadow:0 1px 2px rgba(6,16,74,.04),0 18px 40px -22px rgba(6,16,74,.28)}
+#invite .eyebrow{margin:0 0 6px;font-size:.72rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-d)}
+#invite h1{font-size:1.65rem;line-height:1.15}
+#invite .inv-lead{margin-top:10px;font-size:.95rem}#invite .inv-lead:empty{display:none}
+.inv-role{margin-top:18px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;background:#fffcf4;display:grid;gap:3px}
+.inv-role .k{font-size:.7rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.inv-role b{font-family:Georgia,"Times New Roman",serif;font-size:1.2rem;color:var(--navy);line-height:1.25}
+.inv-role .d{font-size:.88rem;color:var(--ink)}.inv-role .for{margin-top:6px;padding-top:8px;border-top:1px dashed var(--line);font-size:.84rem;color:var(--muted)}
+.inv-sec{margin-top:24px;display:grid;gap:16px}
+.inv-sec h2{margin:0;display:flex;align-items:center;gap:12px;font-size:.72rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-d)}
+.inv-sec h2::after{content:"";flex:1;height:1px;background:var(--line)}
+.fld{display:grid;gap:6px}
+#invite .fld label{margin:0;font-size:.88rem;color:var(--navy)}
+#invite input{width:100%;font-size:16px;padding:11px 13px;border-radius:10px;background:#fffdf8;transition:border-color .15s,box-shadow .15s,background-color .15s}
+#invite input:hover{border-color:#dcc993}#invite input:focus{background:var(--paper);border-color:var(--gold)}
+.fld small{font-size:.8rem;line-height:1.35;color:var(--muted)}.fld small:empty{display:none}
+.fld small.ok{color:var(--ok)}.fld small.bad{color:var(--danger)}
+.pw{position:relative}.pw input{padding-right:88px}
+.pw-eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:none;color:var(--gold-d);font-weight:700;font-size:.8rem;padding:7px 9px;border-radius:7px;cursor:pointer}
+.pw-eye:hover{background:var(--gold-l);color:var(--navy)}.pw-eye:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#invite .err{margin-top:18px;min-height:0;color:#9b2a1e}#invite .err:empty{display:none}
+#invite .err:not(:empty){padding:10px 12px;border:1px solid #f1c4be;border-left:4px solid var(--danger);border-radius:10px;background:#fdf1ef;font-size:.9rem}
+.inv-go{width:100%;margin-top:24px;padding:13px 16px;border-radius:10px;font-size:1rem;letter-spacing:.01em;transition:background-color .15s,transform .1s}
+.inv-go:hover:not(:disabled){background:#0d1a66}.inv-go:active:not(:disabled){transform:translateY(1px)}
+.inv-alt{margin-top:16px!important;text-align:center;font-size:.88rem}
+.linkbtn{border:0;background:none;padding:2px;color:var(--navy);font-weight:700;cursor:pointer;text-decoration:underline;text-decoration-color:var(--gold);text-decoration-thickness:2px;text-underline-offset:3px}
+.linkbtn:hover{color:var(--gold-d)}
+@media (max-width:480px){#invite{margin:20px 16px;padding:24px 18px 20px}#invite h1{font-size:1.45rem}}
 @media (max-width:440px){.panel{margin:24px 12px}}
 .panel input,.form-inline input,.form-inline select,.bar input,.bar select,td select{padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
 input:focus,select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,185,60,.25)}
@@ -108,17 +135,34 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 
 <!-- Création de son compte à partir d'un lien d'invitation (/admin/#invitation=…) -->
 <form class="panel" id="invite" hidden>
+  <p class="eyebrow">Invitation</p>
   <h1>Créer votre compte</h1>
-  <p id="iWhy">Vérification du lien…</p>
-  <p class="role-tag" id="iRoleTag" hidden></p>
-  <div class="fields" id="iFields" hidden>
-    <label for="iUser">Identifiant (pour vous connecter)</label><input id="iUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. a.ngono" required>
-    <label for="iName">Nom et prénom</label><input id="iName" autocomplete="name" required>
-    <label for="iPw">Mot de passe (8 caractères au moins)</label><input id="iPw" type="password" autocomplete="new-password" required>
-    <label for="iPw2">Confirmer le mot de passe</label><input id="iPw2" type="password" autocomplete="new-password" required>
+  <p class="inv-lead" id="iWhy">Vérification du lien…</p>
+  <div class="inv-role" id="iRoleBox" hidden>
+    <span class="k">Rôle attribué</span>
+    <b id="iRoleName"></b>
+    <span class="d" id="iRoleDesc"></span>
+    <span class="for" id="iFor" hidden></span>
   </div>
-  <p class="err" id="iErr"></p>
-  <div class="acts invite-acts"><button class="btn primary" id="iGo" hidden>Créer mon compte</button><button class="btn" type="button" id="iLogin">J'ai déjà un compte</button></div>
+  <div id="iFields" hidden>
+    <div class="inv-sec" role="group" aria-labelledby="iSec1">
+      <h2 id="iSec1">Vos informations</h2>
+      <div class="fld"><label for="iName">Nom et prénom</label><input id="iName" autocomplete="name" required></div>
+      <div class="fld"><label for="iUser">Identifiant</label><input id="iUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. a.ngono" aria-describedby="iUserHint" required>
+        <small id="iUserHint">Il vous servira à vous connecter : lettres minuscules, chiffres, point, tiret ou trait bas.</small></div>
+    </div>
+    <div class="inv-sec" role="group" aria-labelledby="iSec2">
+      <h2 id="iSec2">Votre mot de passe</h2>
+      <div class="fld"><label for="iPw">Mot de passe</label>
+        <div class="pw"><input id="iPw" type="password" autocomplete="new-password" minlength="8" aria-describedby="iPwHint" required><button class="pw-eye" type="button" id="iEye" aria-pressed="false">Afficher</button></div>
+        <small id="iPwHint">8 caractères au moins.</small></div>
+      <div class="fld"><label for="iPw2">Confirmer le mot de passe</label><input id="iPw2" type="password" autocomplete="new-password" aria-describedby="iPw2Hint" required>
+        <small id="iPw2Hint" aria-live="polite"></small></div>
+    </div>
+  </div>
+  <p class="err" id="iErr" role="alert"></p>
+  <button class="btn primary inv-go" id="iGo" hidden>Créer mon compte</button>
+  <p class="inv-alt">Vous avez déjà un compte ? <button class="linkbtn" type="button" id="iLogin">Se connecter</button></p>
 </form>
 
 <!-- Changement de mot de passe (obligatoire après un mot de passe provisoire) -->
@@ -214,6 +258,9 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   var $ = function (id) { return document.getElementById(id); };
   var RANK = { lecteur: 0, gestionnaire: 1, administrateur: 2 };
   var ROLE = { lecteur: "Lecteur", gestionnaire: "Gestionnaire", administrateur: "Administrateur" };
+  var ROLE_DESC = { lecteur: "Vous pourrez consulter les dossiers de candidature et leurs pièces jointes.",
+    gestionnaire: "Vous pourrez consulter les dossiers, les télécharger en ZIP et supprimer un dossier.",
+    administrateur: "Vous pourrez tout faire, y compris gérer les comptes et les invitations." };
 
   var LABELS = [
     ["Informations personnelles", [["gender", "Genre"], ["last_name", "Nom"], ["first_name", "Prénom"], ["nationality_name", "Nationalité"], ["birth_date", "Date de naissance"], ["city", "Ville / Village"], ["phone", "Téléphone"], ["email", "Adresse électronique"], ["lang", "Langue du formulaire"]]],
@@ -664,14 +711,15 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   var inviteToken = "";
   function inviteFromHash() { var m = location.hash.match(/[#&]invitation=([A-Za-z0-9_-]{20,100})/); return m ? m[1] : ""; }
   async function openInvite(t) {
-    inviteToken = t; screen("invite"); $("iFields").hidden = true; $("iRoleTag").hidden = true; $("iGo").hidden = true; $("iErr").textContent = "";
+    inviteToken = t; screen("invite"); $("iFields").hidden = true; $("iRoleBox").hidden = true; $("iGo").hidden = true; $("iErr").textContent = "";
     try {
       var res = await fetch("/api/admin/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: t }) });
       var d = await res.json().catch(function () { return {}; });
       if (!res.ok) throw new Error(d.error || res.status);
-      $("iWhy").textContent = "Vous êtes invité(e) à rejoindre l'administration des candidatures avec le rôle :";
-      $("iRoleTag").textContent = d.roleLabel + (d.note ? " · " + d.note : ""); $("iRoleTag").hidden = false;
-      $("iFields").hidden = false; $("iGo").hidden = false; $("iUser").focus();
+      $("iWhy").textContent = "Vous êtes invité(e) à rejoindre l'espace d'administration des candidatures au Prix d'Excellence ZTF.";
+      $("iRoleName").textContent = d.roleLabel; $("iRoleDesc").textContent = ROLE_DESC[d.role] || "";
+      $("iFor").textContent = d.note ? "Invitation pour " + d.note : ""; $("iFor").hidden = !d.note; $("iRoleBox").hidden = false;
+      $("iFields").hidden = false; $("iGo").hidden = false; $("iName").focus();
     } catch (e) { $("iWhy").textContent = ""; $("iErr").textContent = e.message; }
   }
 
@@ -779,10 +827,22 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       var d = await res.json().catch(function () { return {}; });
       if (!res.ok) throw new Error(d.error || res.status);
       history.replaceState(null, "", location.pathname); inviteToken = "";
-      ["iPw", "iPw2"].forEach(function (i) { $(i).value = ""; });
+      ["iPw", "iPw2"].forEach(function (i) { $(i).value = ""; }); $("iPw").type = $("iPw2").type = "password"; $("iEye").textContent = "Afficher"; $("iEye").setAttribute("aria-pressed", "false"); pwHints();
       startSession(d.token, d.user);
     } catch (err) { $("iErr").textContent = err.message; }
     finally { $("iGo").disabled = false; }
+  });
+  function pwHints() {
+    var a = $("iPw").value, b = $("iPw2").value, h = $("iPwHint"), h2 = $("iPw2Hint");
+    h.className = a.length >= 8 ? "ok" : ""; h.textContent = a.length >= 8 ? "✓ Longueur suffisante." : "8 caractères au moins" + (a ? " (encore " + (8 - a.length) + ")." : ".");
+    h2.className = !b ? "" : b === a ? "ok" : "bad";
+    h2.textContent = !b ? "" : b === a ? "✓ Les deux mots de passe sont identiques." : "Les deux mots de passe ne sont pas encore identiques.";
+  }
+  $("iPw").addEventListener("input", pwHints); $("iPw2").addEventListener("input", pwHints);
+  $("iEye").addEventListener("click", function () {
+    var show = $("iPw").type === "password";
+    $("iPw").type = $("iPw2").type = show ? "text" : "password";
+    this.textContent = show ? "Masquer" : "Afficher"; this.setAttribute("aria-pressed", String(show));
   });
   $("iLogin").addEventListener("click", function () { history.replaceState(null, "", location.pathname); inviteToken = ""; screen("login"); });
 
