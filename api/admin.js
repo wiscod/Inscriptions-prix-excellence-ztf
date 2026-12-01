@@ -9,6 +9,9 @@
  *   GET    dossiers/:id              un dossier                               (lecteur)
  *   DELETE dossiers/:id              suppression définitive                   (gestionnaire)
  *   GET    files/:id/:field/:index   une pièce jointe                         (lecteur)
+ *   GET    download/:id?what=complet|pieces   préparer le téléchargement d'un dossier en ZIP (gestionnaire) :
+ *                                    liste des pièces (avec liens signés si R2), et la fiche si « complet »
+ *   POST   download                  export groupé { ids: [...] (200 au plus), what }  (gestionnaire)
  *   POST   events                    noter une action faite dans le navigateur, ex. export CSV (lecteur)
  *   GET    accounts                  liste des comptes                        (administrateur)
  *   POST   accounts                  créer un compte                          (administrateur, ou premier accès)
@@ -17,7 +20,7 @@
  *   POST   migrate                   recopie Vercel Blob → Cloudflare R2, par lots (en-tête x-migrate-secret = ADMIN_PASSWORD)
  */
 import {
-  ID_RE, MIME, USE_R2, chunkPath, deletePaths, fail, filePath, json, listAll, lookupPath, pendingPath, readJSON, readStream, recordPath,
+  ID_RE, MIME, USE_R2, chunkPath, deletePaths, editPath, fail, filePath, json, listAll, lookupPath, pendingPath, readJSON, readStream, recordPath,
   safeEqual, signedUrl, writeBytes,
 } from "../lib/common.js";
 import { get as blobGet, list as blobList } from "@vercel/blob";
@@ -25,10 +28,24 @@ import {
   MIN_PASSWORD, ROLES, ROLE_LABELS, USERNAME_RE, hashPassword, listAccounts, logEvent, login, makeToken, publicAccount,
   readAccount, readJournal, requireUser, saveAccount, tempPassword,
 } from "../lib/auth.js";
+import { ConfigError } from "../lib/auth.js";
+import { blockedResponse, strike } from "../lib/guard.js";
 
-const strip = ({ uploadTokenHash, lookupHash, finalTokenHash, codeSealed, ...rest }) => rest;
+const strip = ({ uploadTokenHash, lookupHash, finalTokenHash, codeSealed, pendingEdit, ...rest }) => rest;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const logBlock = (key, reason) => logEvent(null, "adresse IP bloquée", key, reason);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
+const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
+/** Ce qu'il faut au navigateur pour mettre un dossier dans un ZIP : la fiche (ou juste le nom) et chaque pièce. */
+async function downloadItem(d, what, ttl) {
+  const files = await Promise.all(d.files.map(async (f) => ({
+    field: f.field, index: f.index, name: f.name, size: f.size, ext: f.ext,
+    // R2 : lien signé lu directement par le navigateur (règle CORS GET du bucket) ; Vercel Blob : via files/….
+    url: USE_R2 ? await signedUrl(filePath(d.id, f.field, f.index), "GET", ttl, { "response-content-type": "application/octet-stream" }) : undefined,
+  })));
+  const dossier = what === "complet" ? strip(d) : { id: d.id, fields: { first_name: d.fields.first_name, last_name: d.fields.last_name } };
+  return { dossier, files };
+}
 
 export default {
   async fetch(req) {
@@ -39,12 +56,14 @@ export default {
     try {
       /* ---------- Session ---------- */
       if (seg[0] === "login" && m === "POST") {
+        const blocked = await blockedResponse(req); if (blocked) return blocked;
         const b = await body(req);
         const res = await login(b.username, b.password);
         if (!res) {
           await wait(700); // ralentit les essais de mots de passe
           await logEvent({ username: String(b.username || "").slice(0, 40) }, "connexion refusée");
-          return fail("Identifiant ou mot de passe incorrect.", 401);
+          const nowBlocked = await strike(req, "login", logBlock);
+          return nowBlocked || fail("Identifiant ou mot de passe incorrect.", 401);
         }
         await logEvent(res.user, res.user.bootstrap ? "premier accès" : "connexion");
         return json(res);
@@ -86,7 +105,7 @@ export default {
           const d = await readJSON(recordPath(id));
           if (!d) return fail("Dossier introuvable (supprimé ou inexistant).", 410);
           const chunks = (await listAll(`fichiers/${id}/`)).map((b) => b.pathname);
-          await deletePaths([...chunks, pendingPath(id), ...(d.lookupHash ? [lookupPath(d.lookupHash)] : []), recordPath(id)]);
+          await deletePaths([...chunks, pendingPath(id), editPath(id), ...(d.lookupHash ? [lookupPath(d.lookupHash)] : []), recordPath(id)]);
           await logEvent(r.user, "dossier supprimé", id, `${d.fields.first_name} ${d.fields.last_name}`);
           return json({ deleted: id, chunks: chunks.length });
         }
@@ -134,6 +153,34 @@ export default {
           "content-type": MIME[entry.ext] || "application/octet-stream", "content-length": String(entry.size),
           "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(entry.name)}`, "cache-control": "no-store",
         } });
+      }
+
+      if (seg[0] === "download" && (m === "GET" || m === "POST")) {
+        // Le ZIP est assemblé dans le navigateur (une fonction Vercel ne peut pas renvoyer plus de 4,5 Mo) ;
+        // ici on vérifie le rôle, on note le téléchargement une seule fois et on donne de quoi lire chaque pièce.
+        const r = await requireUser(req, "gestionnaire"); if (r.error) return r.error;
+        if (m === "GET") {
+          const id = seg[1], what = url.searchParams.get("what") === "pieces" ? "pieces" : "complet";
+          if (!ID_RE.test(id || "")) return fail("Numéro de dossier invalide.", 400);
+          const d = await readJSON(recordPath(id));
+          if (!d) return fail("Dossier introuvable (supprimé ou inexistant).", 410);
+          const item = await downloadItem(d, what, 600);
+          await logEvent(r.user, "dossier téléchargé", id,
+            `${d.fields.first_name} ${d.fields.last_name} · ${what === "pieces" ? "pièces jointes seules" : "dossier complet"} (${plural(item.files.length, "pièce")})`);
+          return json({ what, ...item });
+        }
+        // Export groupé : liens valables 1 heure, le temps que le navigateur lise toutes les pièces.
+        const b = await body(req), what = b.what === "pieces" ? "pieces" : "complet";
+        const ids = [...new Set(Array.isArray(b.ids) ? b.ids.map(String) : [])];
+        if (!ids.length) return fail("Aucun dossier choisi.", 400);
+        if (ids.length > 200) return fail("200 dossiers au plus par export : affinez les filtres.", 400);
+        if (!ids.every((id) => ID_RE.test(id))) return fail("Numéro de dossier invalide.", 400);
+        const records = (await Promise.all(ids.map((id) => readJSON(recordPath(id))))).filter(Boolean);
+        const items = await Promise.all(records.map((d) => downloadItem(d, what, 3600)));
+        const pieces = items.reduce((n, it) => n + it.files.length, 0);
+        await logEvent(r.user, "export groupé", "",
+          `${plural(items.length, "dossier")} · ${what === "pieces" ? "pièces jointes seules" : "dossiers complets"} (${plural(pieces, "pièce")}) : ${items.map((it) => it.dossier.id).join(", ")}`.slice(0, 4000));
+        return json({ what, items, missing: ids.length - items.length });
       }
 
       if (seg[0] === "events" && m === "POST") {
@@ -204,6 +251,7 @@ export default {
       return fail("Adresse inconnue.", 400);
     } catch (e) {
       console.error(e);
+      if (e instanceof ConfigError) return fail("Configuration du serveur incomplète : " + e.message + " À définir dans Vercel, puis redéployer.", 500);
       return fail("Erreur du serveur.", 500);
     }
   },
@@ -215,8 +263,12 @@ export default {
  * n'est pas recopié : on peut relancer jusqu'à ce que `remaining` vaille 0.
  */
 async function migrate(req, url) {
+  const blocked = await blockedResponse(req); if (blocked) return blocked;
   const secret = process.env.ADMIN_PASSWORD;
-  if (!secret || !safeEqual(req.headers.get("x-migrate-secret") || "", secret)) return fail("Accès refusé.", 401);
+  if (!secret || !safeEqual(req.headers.get("x-migrate-secret") || "", secret)) {
+    await wait(700);
+    return (await strike(req, "login", logBlock)) || fail("Accès refusé.", 401);
+  }
   if (!USE_R2 || !process.env.BLOB_READ_WRITE_TOKEN) return fail("R2 et Vercel Blob doivent être configurés tous les deux.", 400);
   const budget = Math.min(400, Number(url.searchParams.get("limit")) || 150);
   const blobs = [];

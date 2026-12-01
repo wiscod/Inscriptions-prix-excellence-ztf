@@ -1,6 +1,6 @@
 # Inscriptions — Prix d'Excellence ZTF
 
-Site de candidature au **Prix d'Excellence Zacharias Tanee Fomum (Prix ZTF)**, réservé pour l'instant aux candidats du **Cameroun**, ouvert aux **élèves du secondaire** et aux **étudiants du supérieur**, en **français et en anglais**. Hébergé sur **Vercel**. Date limite affichée : 28 novembre 2026 ; les envois restent ouverts tant que la Fondation ne les ferme pas (variable `DEADLINE`).
+Site de candidature au **Prix d'Excellence Zacharias Tanee Fomum (Prix ZTF)**, réservé pour l'instant aux candidats du **Cameroun**, ouvert aux **élèves du secondaire** et aux **étudiants du supérieur**, en **français et en anglais**. Hébergé sur **Vercel**. Pas de date limite : aucune n'est affichée sur les pages, et les envois comme les modifications restent ouverts tant que la Fondation ne les ferme pas (variables `DEADLINE` et `EDIT_DEADLINE`).
 
 - **Formulaire** : `/` (maquette « Affiche et formulaire » : l'affiche de la 6e édition à gauche, le formulaire sur fond clair à droite)
 - **Administration** : `/admin/` (un compte par personne, voir « Administration » plus bas)
@@ -43,7 +43,7 @@ Les listes officielles sont dans [`maquettes/shared/ztf-lists.js`](maquettes/sha
 
 ## Après l'envoi
 
-Le candidat reçoit un **numéro de dossier** et un **identifiant** (ex. `BU9G3-JG42A`). Il télécharge sa **fiche de candidature en PDF**, à imprimer et apporter à l'audition. Plus tard, « Déjà inscrit ? » en haut du formulaire lui permet de retélécharger sa fiche avec son identifiant. Si le candidat a donné un e-mail et que le service d'envoi est configuré, il reçoit aussi un accusé de réception avec son identifiant.
+Le candidat reçoit un **numéro de dossier** et un **identifiant** (ex. `BU9G3-JG42A`). Il télécharge sa **fiche de candidature en PDF**, à imprimer et apporter à l'audition. Plus tard, « Déjà inscrit ? » en haut du formulaire lui permet, avec son identifiant, de retélécharger sa fiche ou de **modifier son dossier** : le formulaire se remplit avec ce qu'il a envoyé, il corrige les champs, retire des pièces jointes ou en ajoute, puis enregistre. Le numéro de dossier et l'identifiant ne changent pas. Chaque modification est notée dans le dossier (`edits` : date, champs changés, pièces ajoutées et retirées) et, si le service d'e-mail est configuré, un avis part à l'adresse du dossier, et à l'ancienne adresse si le candidat l'a changée (pour qu'un vrai titulaire soit prévenu si quelqu'un d'autre a utilisé son identifiant). Si le candidat a donné un e-mail et que le service d'envoi est configuré, il reçoit aussi un accusé de réception avec son identifiant.
 
 ## Fonctionnement de l'envoi
 
@@ -51,7 +51,8 @@ Le candidat reçoit un **numéro de dossier** et un **identifiant** (ex. `BU9G3-
 2. Avec Cloudflare R2 : le navigateur envoie chaque fichier directement dans le stockage, à une adresse signée valable 2 heures reçue à l'étape 1 (les fichiers ne passent pas par Vercel). Sans R2 : `PUT /api/dossiers/:id/files/...`, en morceaux de 3 Mo (une fonction Vercel n'accepte que 4,5 Mo par requête). Chaque envoi est réessayé trois fois en cas de coupure.
 3. `POST /api/dossiers/:id/finalize` : vérifie que chaque fichier est arrivé en entier, à la taille annoncée, passe le dossier à l'état « soumis » et renvoie l'identifiant.
 4. `POST /api/lookup` : « Déjà inscrit ? », renvoie la fiche correspondant à un identifiant.
-5. Chaque nuit à 03 h 17 UTC, une tâche planifiée (`vercel.json`) supprime les envois restés inachevés plus de 48 heures.
+5. `POST /api/dossiers/:id/edit` : modification par le candidat, qui doit fournir son identifiant (10 caractères tirés au hasard, impossible à deviner ; un mauvais identifiant reçoit la même réponse après 0,7 s et compte comme un identifiant inconnu pour le blocage des IP frauduleuses). Première requête : nouvelles valeurs, pièces à garder, nouvelles pièces ; le serveur refait tous les contrôles, met la modification de côté et renvoie un jeton d'envoi. Les nouvelles pièces partent comme à l'étape 2, à des rangs jamais utilisés pour ce dossier : le jeton ne peut pas écraser une pièce existante. Seconde requête (`finish`) : vérifie l'arrivée des pièces puis applique la modification d'un coup ; d'ici là le dossier reste tel quel. Fermée après `EDIT_DEADLINE` (ou `DEADLINE` si elle n'est pas posée).
+6. Chaque nuit à 03 h 17 UTC, une tâche planifiée (`vercel.json`) supprime les envois restés inachevés plus de 48 heures et annule les modifications commencées depuis plus de 24 heures sans être terminées.
 
 Photos : au moment du choix, toute image de plus de 600 Ko est réduite dans le navigateur (2 000 pixels au plus sur le grand côté, JPEG), ce qui ramène une photo de téléphone à quelques centaines de Ko. Les PDF ne sont pas modifiés : au-delà de 4 Mo, ils sont refusés.
 
@@ -87,15 +88,20 @@ Chaque personne a son propre compte. Trois rôles :
 | Rôle | Peut |
 |---|---|
 | Lecteur | consulter les dossiers, ouvrir les pièces jointes, exporter en CSV |
-| Gestionnaire | en plus, supprimer un dossier |
+| Gestionnaire | en plus, télécharger des dossiers en ZIP (un par un ou en export groupé), supprimer un dossier |
 | Administrateur | en plus, créer et désactiver des comptes, changer les rôles, réinitialiser un mot de passe, lire le journal |
 
 - **Premier accès** : tant qu'aucun compte n'existe, se connecter avec l'identifiant `admin` et le mot de passe `ADMIN_PASSWORD`. L'écran qui s'ouvre sert uniquement à créer le premier compte administrateur, avec son propre mot de passe. Dès qu'un compte existe, ce premier accès est refusé.
-- **Nouveaux comptes** : un administrateur choisit l'identifiant, le nom et le rôle. Le site affiche une seule fois un mot de passe provisoire, à transmettre à la personne ; elle doit le remplacer à sa première connexion (10 caractères au moins).
+- **Nouveaux comptes** : un administrateur choisit l'identifiant, le nom et le rôle. Le site affiche une seule fois un mot de passe provisoire, à transmettre à la personne ; elle doit le remplacer à sa première connexion (8 caractères au moins).
 - **Sessions** : 12 heures. Désactiver un compte, changer son rôle ou son mot de passe ferme ses sessions ouvertes. Il reste toujours au moins un administrateur actif, et personne ne peut désactiver son propre compte.
-- **Journal** : chaque connexion (réussie ou refusée), dossier consulté, pièce jointe ouverte, suppression, export CSV et changement de compte est noté avec la date, la personne et le dossier concerné. Les administrateurs le lisent dans l'onglet « Journal ».
+- **Télécharger un dossier** : dans la fiche d'un dossier, « Télécharger le dossier complet (ZIP) » donne `fiche.html` (toutes les réponses, à imprimer en PDF depuis le navigateur) et les pièces jointes rangées par catégorie ; « Télécharger les pièces jointes (ZIP) » donne seulement les pièces. Le bouton « Télécharger les dossiers (ZIP) » de la liste fait un export groupé des dossiers affichés par les filtres (200 dossiers et 1,5 Go au plus), avec un dossier par candidat. Réservé aux gestionnaires et administrateurs. Le ZIP est assemblé dans le navigateur (avec R2, les pièces sont lues par lien signé de 10 minutes : la règle CORS du bucket doit autoriser `GET`).
+- **Journal** : chaque connexion (réussie ou refusée), dossier consulté, pièce jointe ouverte, dossier téléchargé, export groupé, suppression, export CSV et changement de compte est noté avec la date, la personne et le dossier concerné. Les administrateurs le lisent dans l'onglet « Journal ».
 
 Comptes et journal sont rangés dans le même store Blob privé (`comptes/`, `journal/`). Les mots de passe y sont stockés hachés (scrypt).
+
+### Blocage des adresses IP frauduleuses
+
+Les candidats ne sont jamais limités en temps normal. Une adresse IP n'est bloquée que si elle dépasse un seuil manifestement anormal : plus de 15 dossiers en une heure, plus de 10 connexions refusées à l'administration en 15 minutes, ou plus de 20 identifiants « Déjà inscrit ? » inconnus en une heure. Elle est alors bloquée 24 heures et reçoit un avertissement (en français ou en anglais) qui donne la fin du blocage et invite à contacter la Fondation. Chaque blocage apparaît dans le journal (« adresse IP bloquée », avec l'empreinte de l'adresse, jamais l'adresse elle-même). Pour lever un blocage plus tôt, supprimer `bloques/<empreinte>.json` dans le stockage. Code : `lib/guard.js`.
 
 ## Variables d'environnement (Vercel)
 
@@ -104,11 +110,13 @@ Comptes et journal sont rangés dans le même store Blob privé (`comptes/`, `jo
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` | stockage Cloudflare R2 ; les quatre ensemble | recommandé |
 | `BLOB_READ_WRITE_TOKEN` | accès au store Vercel Blob (stockage sans R2, et source de la recopie vers R2) | sans R2 |
 | `ADMIN_PASSWORD` | mot de passe du premier accès à `/admin/` (identifiant `admin`), utilisable seulement tant qu'aucun compte n'existe | oui |
-| `SESSION_SECRET` | clé de signature des sessions de l'administration ; à défaut, dérivée de `BLOB_READ_WRITE_TOKEN` | non |
+| `SESSION_SECRET` | clé de signature des sessions de l'administration, 32 caractères au moins (ex. `openssl rand -base64 48`) ; sans elle, l'administration refuse de fonctionner | oui |
+| `FRAUD_DOSSIERS_PER_HOUR`, `FRAUD_LOGIN_FAILURES`, `FRAUD_LOOKUP_FAILURES`, `FRAUD_BLOCK_HOURS` | seuils du blocage des IP frauduleuses (15 dossiers/heure, 10 connexions refusées/15 min, 20 identifiants inconnus/heure, blocage 24 h) | non |
 | `CRON_SECRET` | protège la tâche de nettoyage quotidienne | oui |
 | `RESEND_API_KEY` | clé de l'API Resend pour l'accusé de réception ; sans elle, aucun e-mail ne part | non |
 | `EMAIL_FROM` | expéditeur, ex. `Prix d'Excellence ZTF <candidatures@excellenceawardsztf.com>` (domaine vérifié chez Resend) | avec `RESEND_API_KEY` |
 | `DEADLINE` | date limite (ISO 8601, ex. `2027-03-31T23:59:59+01:00`) ; après elle, les nouveaux dossiers sont refusés | non |
+| `EDIT_DEADLINE` | date limite des modifications par les candidats (même format) ; sans elle, `DEADLINE` s'applique | non |
 
 Une variable modifiée ne s'applique qu'au déploiement suivant.
 
@@ -121,12 +129,13 @@ site/
                               (affiche-gala.jpg et affiche-gala-2x.jpg : l'affiche de la Fondation agrandie ×2 avec Real-ESRGAN x4plus, puis réduite ; textes vérifiés à l'œil, aucun caractère modifié)
   enspy/index.html            page de l'ENSPY (générée par scripts/pages-ecoles.mjs, ne pas modifier à la main)
   css/ecole.css, js/ecole.js, img/ecoles/   en-tête des pages par école
-  js/submit.js                envoi du dossier et recherche « Déjà inscrit ? »
+  js/submit.js                envoi du dossier, recherche « Déjà inscrit ? » et modification
   admin/index.html            connexion, dossiers, comptes, journal
 api/                          fonctions Vercel (routage par fichiers)
   dossiers/index.js           création du dossier
   dossiers/[id]/files/…       réception des morceaux de fichiers
   dossiers/[id]/finalize.js   validation finale, identifiant
+  dossiers/[id]/edit.js       modification d'un dossier par le candidat (avec son identifiant)
   lookup.js                   « Déjà inscrit ? »
   admin.js                    toute l'administration (/api/admin/… y est redirigé par vercel.json)
   cron/cleanup.js             nettoyage quotidien
