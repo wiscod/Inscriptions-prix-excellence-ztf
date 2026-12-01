@@ -7,9 +7,11 @@
  */
 import { validateFields } from "../../lib/validate.js";
 import {
-  CHUNK_BYTES, FILE_FIELDS, MAX_FILE_BYTES, MIME, USE_R2, chunkCount, fail, filePath, json, newId, newToken, pendingPath, recordPath,
-  sanitizeName, signedUrl, tokenHash, writeJSON,
+  CHUNK_BYTES, MIME, USE_R2, checkFile, checkFileCounts, fail, filePath, json, newId, newToken, pendingPath, recordPath, signedUrl, tokenHash,
+  writeJSON,
 } from "../../lib/common.js";
+import { blockedResponse, strike } from "../../lib/guard.js";
+import { logEvent } from "../../lib/auth.js";
 
 export default {
   async fetch(req) {
@@ -18,30 +20,23 @@ export default {
     const deadline = process.env.DEADLINE;
     if (deadline && Date.now() > new Date(deadline).getTime()) return fail("La date limite de candidature est dépassée.", 403);
 
+    // Adresses reconnues comme frauduleuses : avertissement et refus (voir lib/guard.js).
+    const blocked = (await blockedResponse(req)) || (await strike(req, "dossier", (key, reason) => logEvent(null, "adresse IP bloquée", key, reason)));
+    if (blocked) return blocked;
+
     let body;
     try { body = await req.json(); } catch { return fail("Requête illisible."); }
 
     const { fields, errors } = validateFields(body.fields || {});
 
     const files = [];
-    const counts = {};
     for (const raw of Array.isArray(body.files) ? body.files : []) {
-      const field = String(raw.field), index = Number(raw.index), size = Number(raw.size), name = sanitizeName(String(raw.name));
-      const rule = FILE_FIELDS[field];
-      const ext = (name.split(".").pop() || "").toLowerCase();
-      if (!rule) { errors.push(`${field}: champ de fichier inconnu`); continue; }
-      if (!Number.isInteger(index) || index < 0 || index >= rule.max) { errors.push(`${field}: rang de fichier invalide`); continue; }
-      if (!Number.isInteger(size) || size <= 0 || size > MAX_FILE_BYTES) { errors.push(`${field}: « ${name} » dépasse 4 Mo ou est vide`); continue; }
-      if (!rule.ext.includes(ext)) { errors.push(`${field}: format de « ${name} » non accepté`); continue; }
-      if (files.some((f) => f.field === field && f.index === index)) { errors.push(`${field}: fichier en double`); continue; }
-      counts[field] = (counts[field] || 0) + 1;
-      files.push(USE_R2 ? { field, index, name, size, ext, direct: true } : { field, index, name, size, ext, chunks: chunkCount(size) });
+      const f = checkFile(raw, errors);
+      if (!f) continue;
+      if (files.some((g) => g.field === f.field && g.index === f.index)) { errors.push(`${f.field}: fichier en double`); continue; }
+      files.push(f);
     }
-    for (const [field, rule] of Object.entries(FILE_FIELDS)) {
-      const n = counts[field] || 0;
-      if (n < rule.min) errors.push(`${field}: fichier obligatoire`);
-      if (n > rule.max) errors.push(`${field}: trop de fichiers`);
-    }
+    checkFileCounts(files, errors);
     if (errors.length) return json({ error: "Dossier incomplet ou invalide.", details: errors }, 422);
 
     const id = newId(), token = newToken();

@@ -29,7 +29,10 @@
       '<div class="lookup-row"><label class="sr-only" for="ztf-lookup-code" data-i18n="lookup.label"></label>' +
       '<input id="ztf-lookup-code" autocomplete="off" autocapitalize="characters" spellcheck="false" data-i18n-ph="lookup.ph">' +
       '<button type="button" data-ztf-lookup-btn data-i18n="lookup.btn"></button></div>' +
-      '<p class="lookup-msg" data-ztf-lookup-msg aria-live="polite"></p></details>';
+      '<p class="lookup-msg" data-ztf-lookup-msg aria-live="polite"></p>' +
+      '<div data-ztf-lookup-actions hidden><p class="lookup-found" data-ztf-lookup-found></p><div class="lookup-actions">' +
+      '<button type="button" class="primary" data-ztf-lookup-pdf data-i18n="lookup.pdf"></button>' +
+      '<button type="button" data-ztf-lookup-edit data-i18n="lookup.edit"></button></div></div></details>';
 
   S.cycle = '<div class="field" data-field="cycle"><label>' + T("lbl.cycle") + ' <i>*</i></label><div class="choice" role="radiogroup">' +
     ["secondary", "higher"].map(function (o) {

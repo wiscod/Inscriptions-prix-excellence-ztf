@@ -8,6 +8,9 @@
  *  - le niveau indique la liste suivante : « Non applicable » (6ème-3ème, Form 1-4), série (second cycle)
  *    ou domaine d'études (supérieur).
  * Envoi : si la page définit window.ZTF_SUBMIT (site réel), le dossier part au serveur ; sinon il est simulé.
+ * Modification : « Déjà inscrit ? » retrouve le dossier avec l'identifiant ; le candidat peut alors le recharger dans
+ * le formulaire, le corriger et l'enregistrer (window.ZTF_EDIT). Les pièces déjà envoyées restent sur le serveur :
+ * le candidat choisit lesquelles garder et en ajoute d'autres.
  * Événements émis sur document : ztf:progress, ztf:lang, ztf:invalid, ztf:reset, ztf:demo, ztf:success.
  */
 (function () {
@@ -20,6 +23,8 @@
   var form, fileStore = { transcripts: [], diplomas: [], otherfiles: [] }, lastRecord = null;
   // jsPDF : copie servie par le site (cache long, pas de domaine tiers à joindre), cdnjs en secours.
   var JSPDF_URLS = ["/vendor/jspdf-2.5.1.umd.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"];
+  // Modification d'un dossier envoyé : { id, code, rec } ; kept = pièces déjà sur le serveur, gardées ({ index, name, size }).
+  var editing = null, found = null, kept = { transcripts: [], diplomas: [], otherfiles: [] };
 
   function initialLang() {
     var q = (location.search.match(/[?&]lang=(fr|en)\b/) || [])[1]; if (q) return q;
@@ -299,7 +304,7 @@
     Promise.all(picked.map(shrink)).then(function (files) {
       files.forEach(function (f) {
         if (f.size > D.maxFileMB * 1048576) { toast(tr("toast.file"), tr("err.fileSize", { name: f.name, max: D.maxFileMB }), true); return; }
-        if (fileStore[name].length < D.maxFilesPerField && !fileStore[name].some(function (g) { return g.name === f.name && g.size === f.size; })) fileStore[name].push(f);
+        if (fileStore[name].length + kept[name].length < D.maxFilesPerField && !fileStore[name].some(function (g) { return g.name === f.name && g.size === f.size; })) fileStore[name].push(f);
       });
       syncInput(name); renderFiles(name); clearError(name); refresh(); draftSaveFiles();
     });
@@ -307,9 +312,17 @@
   function renderFiles(name) {
     $$('[data-ztf-filelist="' + name + '"]').forEach(function (box) {
       box.innerHTML = "";
-      var files = fileStore[name]; if (!files.length) return;
-      var count = document.createElement("p"); count.className = "ztf-file-count"; count.textContent = tr("files.count", { n: files.length }); box.appendChild(count);
+      var files = fileStore[name], old = kept[name]; if (!files.length && !old.length) return;
+      var count = document.createElement("p"); count.className = "ztf-file-count"; count.textContent = tr("files.count", { n: files.length + old.length }); box.appendChild(count);
       var ul = document.createElement("ul"); ul.className = "ztf-file-list";
+      // Pièces déjà envoyées (modification d'un dossier) : le candidat peut les retirer.
+      old.forEach(function (f, i) {
+        var li = document.createElement("li"), span = document.createElement("span"), tag = document.createElement("small"), b = document.createElement("button");
+        span.textContent = f.name + " "; tag.className = "ztf-file-sent"; tag.textContent = tr("files.sent"); span.appendChild(tag);
+        b.type = "button"; b.textContent = tr("files.remove");
+        b.addEventListener("click", function () { kept[name].splice(i, 1); renderFiles(name); refresh(); });
+        li.appendChild(span); li.appendChild(b); ul.appendChild(li);
+      });
       files.forEach(function (f, i) {
         var li = document.createElement("li"), span = document.createElement("span"), b = document.createElement("button");
         span.textContent = f.name; b.type = "button"; b.textContent = tr("files.remove");
@@ -362,7 +375,7 @@
      ou avec « Effacer ». Rien ne part au serveur avant l'envoi. */
   var DRAFT_KEY = "ztf-brouillon:" + location.pathname, DRAFT_MS = 7 * 864e5, draftOn = false, draftTimer = null;
   function draftSave() {
-    if (!draftOn) return;
+    if (!draftOn || editing) return; // une modification de dossier envoyé n'est pas un brouillon
     clearTimeout(draftTimer);
     draftTimer = setTimeout(function () {
       var v = {};
@@ -389,7 +402,7 @@
     });
   }
   function draftSaveFiles() {
-    if (!draftOn) return;
+    if (!draftOn || editing) return;
     var copy = {}; Object.keys(fileStore).forEach(function (k) { copy[k] = fileStore[k].slice(); });
     filesDb("readwrite", function (s) { return s.put({ at: Date.now(), files: copy }, DRAFT_KEY); }).catch(function () { /* fichiers non gardés */ });
   }
@@ -443,7 +456,7 @@
 
   /* ---------- Validation ---------- */
   function fieldValue(name) {
-    if (fileStore[name]) return fileStore[name].length ? "1" : "";
+    if (fileStore[name]) return fileStore[name].length + kept[name].length ? "1" : "";
     var e = el(name); if (!e) return "";
     if (e.type === "checkbox") return e.checked ? "1" : "";
     return (e.value || "").trim();
@@ -554,7 +567,7 @@
   function fmtDate(iso) { if (!iso) return ""; return new Date(iso.length === 10 ? iso + "T00:00:00" : iso).toLocaleDateString(lang === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" }); }
   function summary() {
     var groups = describe(payload());
-    var files = function (n) { return fileStore[n].map(function (f) { return f.name; }).join(", "); };
+    var files = function (n) { return kept[n].concat(fileStore[n]).map(function (f) { return f.name; }).join(", "); };
     groups.push({ group: tr("sec.attachments"), items: [[tr("lbl.transcripts"), files("transcripts")], [tr("lbl.diplomas"), files("diplomas")],
       [tr("lbl.otherfiles"), files("otherfiles")], [tr("lbl.motivation"), fieldValue("motivation")]] });
     return groups.map(function (g, i) { return { group: (i + 1) + ". " + g.group, items: g.items }; });
@@ -644,18 +657,61 @@
       .then(function () { lang = keep; });
   }
 
-  /* ---------- « Déjà inscrit ? » ---------- */
+  /* ---------- « Déjà inscrit ? » : retélécharger ou modifier ---------- */
   function lookup() {
     var code = ($("#ztf-lookup-code") || {}).value || "", msg = $("[data-ztf-lookup-msg]");
     code = code.trim().toUpperCase();
     var say = function (k) { if (msg) msg.textContent = k ? tr(k) : ""; };
+    found = null; $$("[data-ztf-lookup-actions]").forEach(function (n) { n.hidden = true; });
     if (!code) return;
     if (typeof window.ZTF_LOOKUP !== "function") { say("lookup.mock"); return; }
     say(""); var btn = $("[data-ztf-lookup-btn]"); if (btn) btn.disabled = true;
     window.ZTF_LOOKUP(code)
-      .then(function (rec) { if (!rec) { say("lookup.notFound"); return; } return makePdf(rec); })
+      .then(function (rec) {
+        if (!rec) { say("lookup.notFound"); return; }
+        found = { rec: rec, code: code };
+        $$("[data-ztf-lookup-found]").forEach(function (n) { n.textContent = tr("lookup.found", { id: rec.id, name: (rec.fields.first_name + " " + rec.fields.last_name).trim() }); });
+        $$("[data-ztf-lookup-actions]").forEach(function (n) { n.hidden = false; });
+        // Pages sans bouton « Modifier » (anciennes maquettes) : comportement d'origine, la fiche se télécharge.
+        if (!$("[data-ztf-lookup-edit]")) return makePdf(rec);
+      })
       .catch(function () { say("toast.failed.d"); })
       .then(function () { if (btn) btn.disabled = false; });
+  }
+
+  /** Recharge le dossier retrouvé dans le formulaire pour le corriger. */
+  function startEdit() {
+    if (!found || typeof window.ZTF_EDIT !== "function") return;
+    var rec = found.rec, f = rec.fields, code = found.code;
+    reset(true);
+    editing = { id: rec.id, code: code, rec: rec };
+    if (!both && (f.lang === "fr" || f.lang === "en") && f.lang !== lang) applyLang(f.lang);
+    var set = function (n, v) { var e = el(n); if (e) e.value = v == null ? "" : v; };
+    ["gender", "last_name", "first_name", "nationality", "birth_date", "phone", "email", "average", "motivation"].forEach(function (n) { set(n, f[n]); });
+    if (f.phone_code && el("phone_code")) {
+      if (!$$("option", el("phone_code")).some(function (o) { return o.value === f.phone_code; })) el("phone_code").appendChild(opt(f.phone_code, f.phone_code));
+      el("phone_code").value = f.phone_code;
+    }
+    if (el("cycle")) { el("cycle").value = cycleOfCategory(f.institution_category) || ""; updateCategories(); }
+    el("institution_category").value = f.institution_category; updateDependent();
+    el("institution_name").value = f.institution_name || ""; el("school_id").value = f.school_id || "";
+    // Page d'une école : si le dossier est d'une autre école, on rend la catégorie et l'école modifiables.
+    var fx = fixedSchool();
+    if (fx && f.school_id !== fx[0]) { var c = container("institution_category"); if (c && c.parentNode) c.parentNode.style.display = ""; }
+    el("level").value = f.level; updateDependent();
+    el("field_of_study").value = f.field_of_study; onFos();
+    if (el("field_of_study_other")) el("field_of_study_other").value = f.field_of_study_other || "";
+    el("average_not_provided").checked = !!f.average_not_provided; onLevel(); onNP();
+    updateCounter();
+    (rec.files || []).forEach(function (x) { if (kept[x.field]) kept[x.field].push({ index: x.index, name: x.name, size: x.size }); });
+    Object.keys(fileStore).forEach(renderFiles);
+    $$('button[type="submit"] [data-i18n="btn.submit"]').forEach(function (n) { setKey(n, "btn.saveEdit"); });
+    $$("[data-ztf-edit-id]").forEach(function (n) { n.textContent = rec.id; });
+    $$("[data-ztf-edit-banner]").forEach(function (n) { n.hidden = false; });
+    $$("[data-ztf-lookup]").forEach(function (n) { n.hidden = true; });
+    ALL.forEach(clearError); refresh();
+    document.dispatchEvent(new CustomEvent("ztf:edit", { detail: { id: rec.id } }));
+    var top = $("[data-ztf-edit-banner]") || form; top.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   /* ---------- Envoi ---------- */
@@ -679,14 +735,15 @@
   }
   function success(res, fields) {
     draftClear();
-    lastRecord = { id: res.id || "", code: res.code || "", submittedAt: new Date().toISOString(), fields: fields,
-      files: Object.keys(fileStore).reduce(function (a, k) { return a.concat(fileStore[k].map(function (f) { return { field: k, name: f.name }; })); }, []) };
+    lastRecord = { id: res.id || "", code: res.code || "", submittedAt: editing ? editing.rec.submittedAt : new Date().toISOString(), fields: fields,
+      files: Object.keys(fileStore).reduce(function (a, k) { return a.concat(kept[k].concat(fileStore[k]).map(function (f) { return { field: k, name: f.name }; })); }, []) };
+    $$('[data-ztf-success] [data-i18n="success.title"], [data-ztf-success] [data-i18n="success.edited"]').forEach(function (n) { setKey(n, editing ? "success.edited" : "success.title"); });
     $$("[data-ztf-success-id]").forEach(function (n) { n.textContent = lastRecord.id || "—"; });
     $$("[data-ztf-success-code]").forEach(function (n) { n.textContent = lastRecord.code; });
     $$("[data-ztf-code-box]").forEach(function (n) { n.hidden = !lastRecord.code; });
     $$("[data-ztf-hide-on-success]").forEach(function (n) { n.hidden = true; });
     $$("[data-ztf-success]").forEach(function (n) { n.hidden = false; n.scrollIntoView({ behavior: "smooth", block: "start" }); });
-    toast(tr("toast.sent"), tr("toast.sent.d"));
+    if (editing) toast(tr("toast.edited"), tr("toast.edited.d")); else toast(tr("toast.sent"), tr("toast.sent.d"));
     document.dispatchEvent(new CustomEvent("ztf:success", { detail: lastRecord }));
   }
   function onSubmit(e) {
@@ -694,6 +751,14 @@
     if (!validate()) return;
     busy(true);
     var fields = payload();
+    if (editing) {
+      var add = {}; Object.keys(fileStore).forEach(function (k) { add[k] = fileStore[k].slice(); });
+      var keep = Object.keys(kept).reduce(function (a, k) { return a.concat(kept[k].map(function (x) { return { field: k, index: x.index }; })); }, []);
+      window.ZTF_EDIT(editing.id, editing.code, fields, keep, add, function (pct) { busy(true, pct); })
+        .then(function (res) { busy(false); success(res || {}, fields); })
+        .catch(function (err) { busy(false); toast(tr("toast.failed"), (err && err.message) || tr("toast.failed.d"), true); });
+      return;
+    }
     if (typeof window.ZTF_SUBMIT === "function") {
       var files = {}; Object.keys(fileStore).forEach(function (k) { files[k] = fileStore[k].slice(); });
       loadJsPDF().catch(function () { /* rechargé au moment de la fiche */ }); // prêt pour la fiche PDF dès l'envoi terminé
@@ -707,8 +772,17 @@
     }
     setTimeout(function () { busy(false); success({ id: "ZTF-MAQUETTE-0000" }, fields); }, 1100); // maquette : envoi simulé
   }
-  function reset() {
+  function reset(keepFound) {
     draftClear(); sendStatus("");
+    editing = null; if (keepFound !== true) found = null;
+    Object.keys(kept).forEach(function (k) { kept[k] = []; });
+    $$('button[type="submit"] [data-i18n="btn.saveEdit"]').forEach(function (n) { setKey(n, "btn.submit"); });
+    $$("[data-ztf-edit-banner]").forEach(function (n) { n.hidden = true; });
+    $$("[data-ztf-lookup]").forEach(function (n) { n.hidden = false; });
+    if (keepFound !== true) {
+      $$("[data-ztf-lookup-actions]").forEach(function (n) { n.hidden = true; });
+      var lc = $("#ztf-lookup-code"); if (lc) lc.value = "";
+    }
     form.reset(); Object.keys(fileStore).forEach(function (k) { fileStore[k] = []; renderFiles(k); });
     onNP(); updateCategories(); updateDependent(); applyFixedSchool(); updateCounter();
     ALL.forEach(clearError);
@@ -716,7 +790,7 @@
     $$("[data-ztf-hide-on-success]").forEach(function (n) { n.hidden = false; });
     $$("[data-ztf-success]").forEach(function (n) { n.hidden = true; });
     refresh(); document.dispatchEvent(new CustomEvent("ztf:reset"));
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (keepFound !== true) window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   /* ---------- Démo : deux dossiers fictifs ---------- */
@@ -802,6 +876,12 @@
       ".lookup-row input{flex:1;min-width:0;font:inherit;padding:9px 12px;border:1px solid rgba(127,127,127,.4);border-radius:10px;text-transform:uppercase;letter-spacing:.06em}" +
       ".lookup-row button{font:inherit;font-weight:600;padding:9px 14px;border-radius:10px;border:0;background:var(--ztf-accent,#33a15a);color:#fff;cursor:pointer}" +
       ".lookup-msg{margin:6px 0 0;font-size:.82rem;color:var(--ztf-danger,#c0392b);min-height:0}" +
+      ".lookup-found{margin:10px 0 0;font-size:.88rem}.lookup-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}" +
+      ".lookup-actions button{font:inherit;font-weight:600;padding:9px 14px;border-radius:10px;cursor:pointer;border:1px solid var(--ztf-accent,#33a15a);background:#fff;color:#111827}" +
+      ".lookup-actions button.primary{border:0;background:var(--ztf-accent,#33a15a);color:#fff}" +
+      ".ztf-edit-banner{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border:1.5px solid var(--ztf-accent,#33a15a);border-radius:12px;padding:12px 14px;margin:0 0 18px;background:rgba(51,161,90,.07);font-size:.9rem}" +
+      ".ztf-edit-banner p{margin:0}.ztf-edit-banner button{font:inherit;font-weight:600;padding:8px 14px;border-radius:10px;border:1px solid rgba(127,127,127,.45);background:#fff;color:#111827;cursor:pointer}" +
+      ".ztf-edit-banner strong{white-space:nowrap}.ztf-file-sent{opacity:.7;font-size:.78rem}" +
       ".sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}" +
       ".receipt{display:grid;gap:10px;justify-items:center;margin:14px auto 0;max-width:520px}" +
       ".receipt p{margin:0}.receipt-code{border:1.5px dashed var(--ztf-accent,#33a15a);border-radius:12px;padding:12px 16px;display:grid;gap:4px;width:100%}" +
@@ -865,6 +945,15 @@
     $$("[data-ztf-lang]").forEach(function (b) { b.addEventListener("click", function () { applyLang(b.getAttribute("data-ztf-lang")); }); });
     $$("[data-ztf-pdf]").forEach(function (b) { b.addEventListener("click", function () { if (lastRecord) makePdf(lastRecord); }); });
     $$("[data-ztf-lookup-btn]").forEach(function (b) { b.addEventListener("click", lookup); });
+    $$("[data-ztf-lookup-pdf]").forEach(function (b) { b.addEventListener("click", function () { if (found) makePdf(found.rec); }); });
+    $$("[data-ztf-lookup-edit]").forEach(function (b) { b.hidden = typeof window.ZTF_EDIT !== "function"; b.addEventListener("click", startEdit); });
+    // Bandeau du mode modification, au-dessus du formulaire.
+    if (typeof window.ZTF_EDIT === "function" && !$("[data-ztf-edit-banner]")) {
+      var bn = document.createElement("div"); bn.className = "ztf-edit-banner"; bn.hidden = true; bn.setAttribute("data-ztf-edit-banner", "");
+      bn.innerHTML = '<p><span data-i18n="edit.banner"></span> <strong data-ztf-edit-id></strong></p><button type="button" data-ztf-edit-cancel data-i18n="edit.cancel"></button>';
+      form.parentNode.insertBefore(bn, form);
+      bn.querySelector("[data-ztf-edit-cancel]").addEventListener("click", function () { reset(); });
+    }
     var lc = $("#ztf-lookup-code"); if (lc) lc.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); lookup(); } });
 
     if (window.ZTF_DEMO !== false) {
@@ -878,7 +967,7 @@
     if (typeof window.ZTF_SUBMIT === "function") { draftOn = true; draftRestore(); watchNetwork(); }
   }
 
-  window.ZTF = { validate: validate, refresh: refresh, summary: summary, renderRecap: renderRecap, fillDemo: fillDemo, toast: toast,
+  window.ZTF = { startEdit: startEdit, validate: validate, refresh: refresh, summary: summary, renderRecap: renderRecap, fillDemo: fillDemo, toast: toast,
     tr: tr, lang: function () { return lang; }, setLang: applyLang, makePdf: makePdf, describe: describe };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

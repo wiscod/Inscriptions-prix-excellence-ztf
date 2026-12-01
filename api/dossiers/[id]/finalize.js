@@ -5,8 +5,8 @@
  */
 import { sendConfirmation } from "../../../lib/email.js";
 import {
-  ID_RE, MAX_FILE_BYTES, chunkPath, codeHash, filePath, deletePaths, fail, json, listAll, lookupPath, newCode, pendingPath, readJSON, recordPath,
-  openCode, sealCode, segments, tokenHash, writeJSON,
+  ID_RE, codeHash, deletePaths, fail, json, lookupPath, missingParts, newCode, openCode, pendingPath, readJSON, recordPath, sealCode, segments,
+  tokenHash, writeJSON,
 } from "../../../lib/common.js";
 
 export default {
@@ -24,11 +24,7 @@ export default {
     }
     if (tokenHash(token) !== dossier.uploadTokenHash) return fail("Jeton d'envoi invalide.", 403);
 
-    const stored = await listAll(`fichiers/${id}/`);
-    const have = new Map(stored.map((b) => [b.pathname, b.size]));
-    const missing = dossier.files.flatMap((f) => f.direct
-      ? (have.get(filePath(id, f.field, f.index)) === f.size && f.size <= MAX_FILE_BYTES ? [] : [filePath(id, f.field, f.index)])
-      : Array.from({ length: f.chunks }, (_, c) => chunkPath(id, f.field, f.index, c)).filter((p) => !have.has(p)));
+    const missing = await missingParts(id, dossier.files);
     if (missing.length) return json({ error: "Des fichiers ne sont pas arrivés en entier.", missing }, 409);
 
     const code = newCode();

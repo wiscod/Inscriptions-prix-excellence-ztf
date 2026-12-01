@@ -4,7 +4,8 @@
  * 2. chaque fichier part directement vers le stockage Cloudflare R2, à l'adresse signée reçue en 1 ;
  *    sans R2 : PUT /api/dossiers/:id/files/... en morceaux de 3 Mo (limite des fonctions Vercel : 4,5 Mo par requête) ;
  * 3. POST /api/dossiers/:id/finalize : le serveur vérifie que tout est arrivé et renvoie l'identifiant du candidat.
- * « Déjà inscrit ? » : POST /api/lookup avec l'identifiant renvoie la fiche, pour la retélécharger.
+ * « Déjà inscrit ? » : POST /api/lookup avec l'identifiant renvoie la fiche, pour la retélécharger ou la modifier
+ * (POST /api/dossiers/:id/edit, voir window.ZTF_EDIT).
  *
  * Connexions instables : chaque requête a un délai d'attente et est réessayée (pause croissante, attente du retour
  * du réseau si le téléphone est hors ligne). Un envoi interrompu est gardé (dans la page et sur l'appareil) :
@@ -45,6 +46,14 @@
     var data = {}; try { data = await res.json(); } catch (e) { /* réponse non JSON */ }
     var msg = data.error || (res.status + " " + res.statusText);
     if (data.details && data.details.length) msg += " " + data.details[0];
+    if (data.blocked) {
+      // Adresse IP bloquée : on affiche l'avertissement du serveur tel quel, dans la langue du formulaire.
+      var lang = t("lang.code"); // « fr », « en », ou « fr / en » sur les pages bilingues
+      var text = lang === "en" ? data.error_en : lang === "fr" ? data.error : data.error + " / " + data.error_en;
+      var err = new Error(text || data.error);
+      err.blocked = true;
+      return err;
+    }
     if (res.status === 429) msg = t("err.tooMany");
     return ServerError(t("err.server") + " " + msg, res.status, data);
   }
@@ -95,6 +104,33 @@
         if (e.status === 403 || attempt >= RETRIES) throw e.status === 403 ? e : networkError();
         status("retry"); await wait(backoff(attempt));
       }
+    }
+  }
+
+  /** Modification : envoie les nouvelles pièces de `list` ({ field, index, size, file }), R2 en direct ou par morceaux. */
+  async function uploadAll(id, created, list, onProgress) {
+    var token = created.token, size = created.chunkSize;
+    var total = list.reduce(function (s, m) { return s + m.size; }, 0) || 1, sent = 0, pct = 0, state = "";
+    var show = function () { onProgress(pct, state); };
+    var status = function (st) { if (st !== state) { state = st; show(); } };
+    var progress = function (n) { pct = Math.min(99, Math.round(n / total * 100)); show(); };
+    progress(0);
+    for (var k = 0; k < list.length; k++) {
+      var m = list[k];
+      if (created.uploads) {
+        var dest = created.uploads.filter(function (x) { return x.field === m.field && x.index === m.index; })[0];
+        await putDirect(dest.url, m.file, dest.contentType, function (b) { progress(sent + b); }, status);
+      } else {
+        var n = Math.max(1, Math.ceil(m.size / size));
+        for (var c = 0; c < n; c++) {
+          var part = m.file.slice(c * size, Math.min(m.size, (c + 1) * size));
+          await send("/api/dossiers/" + id + "/files/" + m.field + "/" + m.index + "/" + c, {
+            method: "PUT", headers: { "x-upload-token": token, "content-type": "application/octet-stream" }, body: part
+          }, status);
+          progress(sent + Math.min(m.size, (c + 1) * size));
+        }
+      }
+      sent += m.size;
     }
   }
 
@@ -174,6 +210,29 @@
       }
     }
     throw new Error(t("toast.failed.d"));
+  };
+
+  /**
+   * Modification d'un dossier déjà envoyé, avec son identifiant : `keep` = pièces déjà envoyées à garder
+   * ([{ field, index }]), `files` = nouvelles pièces par champ. Le dossier ne change qu'à la dernière étape.
+   */
+  window.ZTF_EDIT = async function (id, code, fields, keep, files, onProgress) {
+    var list = [];
+    Object.keys(files).forEach(function (field) {
+      files[field].forEach(function (f) { list.push({ field: field, name: f.name, size: f.size, file: f }); });
+    });
+    var url = "/api/dossiers/" + encodeURIComponent(id) + "/edit";
+    var status = function (st) { onProgress(0, st); };
+    var started = await send(url, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ code: code, fields: fields, keep: keep, files: list.map(function (m) { return { field: m.field, name: m.name, size: m.size }; }) })
+    }, status);
+    // Le serveur attribue le rang de chaque nouvelle pièce, dans l'ordre envoyé.
+    list.forEach(function (m, i) { m.index = started.added[i].index; });
+    await uploadAll(id, started, list, onProgress);
+    await send(url, { method: "POST", headers: { "content-type": "application/json", "x-upload-token": started.token }, body: JSON.stringify({ code: code, finish: true }) }, function () {});
+    onProgress(100, "");
+    return { id: id, code: code };
   };
 
   /** « Déjà inscrit ? » : la fiche correspondant à l'identifiant, ou null s'il est inconnu. */
