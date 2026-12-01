@@ -225,8 +225,11 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   var ZL = window.ZTF_LISTS;
   function listLabel(list, key) { for (var i = 0; i < list.length; i++) if (list[i][0] === key) return list[i][1]; return key || ""; }
 
-  function save(v) { try { if (v == null) sessionStorage.removeItem(KEY); else sessionStorage.setItem(KEY, v); } catch (e) { /* stockage indisponible */ } }
-  function saved() { try { return sessionStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
+  // Session gardée dans le navigateur (une semaine, même après fermeture) ; « Se déconnecter » l'efface.
+  function save(v) {
+    try { sessionStorage.removeItem(KEY); if (v == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch (e) { /* stockage indisponible */ }
+  }
+  function saved() { try { return localStorage.getItem(KEY) || sessionStorage.getItem(KEY) || ""; } catch (e) { return ""; } }
   function fmt(iso) { return iso ? new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : ""; }
   function kb(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko"; }
   function can(role) { return me && !me.bootstrap && RANK[me.role] >= RANK[role]; }
