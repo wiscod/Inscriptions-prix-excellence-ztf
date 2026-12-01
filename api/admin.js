@@ -39,9 +39,11 @@ const strip = ({ uploadTokenHash, lookupHash, finalTokenHash, codeSealed, pendin
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const logBlock = (key, reason) => logEvent(null, "adresse IP bloquée", key, reason);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
-/* Invitations : lien valable 72 heures et pour 10 comptes au plus, qui permet à chacun de créer lui-même son compte
-   avec le rôle choisi par l'administrateur. Seule l'empreinte du jeton est gardée (invitations/<empreinte>.json). */
-const INVITE_HOURS = 72, INVITE_USES = 10;
+/* Invitations : lien sans date limite, pour 10 comptes au plus (annulable à tout moment), qui permet à chacun de créer
+   lui-même son compte avec le rôle choisi par l'administrateur. Seule l'empreinte du jeton est gardée (invitations/<empreinte>.json). */
+const INVITE_USES = 10;
+// Les liens créés avant le 1er décembre 2026 portaient une date limite : elle reste respectée.
+const expired = (inv) => !!inv.expiresAt && Date.parse(inv.expiresAt) < Date.now();
 const HASH_RE = /^[0-9a-f]{64}$/;
 const invitePath = (hash) => `invitations/${hash}.json`;
 async function readInvite(token) {
@@ -50,7 +52,7 @@ async function readInvite(token) {
   const hash = tokenHash("ztf-invitation:" + t);
   const inv = await readJSON(invitePath(hash));
   if (!inv) return null;
-  if (Date.parse(inv.expiresAt) < Date.now()) { await deletePaths([invitePath(hash)]); return null; }
+  if (expired(inv)) { await deletePaths([invitePath(hash)]); return null; }
   return { hash, inv };
 }
 const plural = (n, word) => `${n} ${word}${n > 1 ? "s" : ""}`;
@@ -263,13 +265,13 @@ export default {
       if (seg[0] === "invitations") {
         const r = await requireUser(req, "administrateur"); if (r.error) return r.error;
         if (!seg[1] && m === "GET") {
-          const now = Date.now(), live = [], expired = [];
+          const live = [], gone = [];
           for (const b of await listAll("invitations/")) {
             const inv = await readJSON(b.pathname);
             if (!inv) continue;
-            if (Date.parse(inv.expiresAt) < now) expired.push(b.pathname); else live.push({ id: b.pathname.slice(12, -5), ...inv });
+            if (expired(inv)) gone.push(b.pathname); else live.push({ id: b.pathname.slice(12, -5), ...inv });
           }
-          if (expired.length) await deletePaths(expired);
+          if (gone.length) await deletePaths(gone);
           return json({ invitations: live.sort((a, b) => b.createdAt.localeCompare(a.createdAt)) });
         }
         if (!seg[1] && m === "POST") {
@@ -277,16 +279,15 @@ export default {
           if (!ROLES.includes(b.role)) return fail("Rôle inconnu.", 400);
           const note = String(b.note || "").trim().slice(0, 80);
           const token = newToken(), now = new Date();
-          const inv = { role: b.role, note, maxUses: INVITE_USES, uses: 0, usedBy: [], createdBy: r.user.username, createdAt: now.toISOString(),
-            expiresAt: new Date(now.getTime() + INVITE_HOURS * 3600 * 1000).toISOString() };
+          const inv = { role: b.role, note, maxUses: INVITE_USES, uses: 0, usedBy: [], createdBy: r.user.username, createdAt: now.toISOString()};
           await writeJSON(invitePath(tokenHash("ztf-invitation:" + token)), inv);
-          await logEvent(r.user, "invitation créée", note, `${ROLE_LABELS[b.role]} · ${INVITE_USES} comptes au plus · valable ${INVITE_HOURS} h`);
+          await logEvent(r.user, "invitation créée", note, `${ROLE_LABELS[b.role]} · ${INVITE_USES} comptes au plus`);
           return json({ token, ...inv }, 201);
         }
         if (seg[1] && m === "DELETE") {
           if (!HASH_RE.test(seg[1])) return fail("Invitation inconnue.", 400);
           const inv = await readJSON(invitePath(seg[1]));
-          if (!inv) return fail("Invitation introuvable (déjà utilisée, annulée ou expirée).", 410);
+          if (!inv) return fail("Invitation introuvable (déjà utilisée ou annulée).", 410);
           await deletePaths([invitePath(seg[1])]);
           await logEvent(r.user, "invitation annulée", inv.note, ROLE_LABELS[inv.role]);
           return json({ deleted: seg[1] });
@@ -300,11 +301,11 @@ export default {
         const found = await readInvite(b.token);
         if (!found) {
           await wait(500);
-          return (await strike(req, "login", logBlock)) || fail("Ce lien d'invitation n'est plus valable (déjà utilisé, annulé ou expiré). Demandez-en un nouveau à un administrateur.", 410);
+          return (await strike(req, "login", logBlock)) || fail("Ce lien d'invitation n'est plus valable (déjà utilisé 10 fois, ou annulé). Demandez-en un nouveau à un administrateur.", 410);
         }
         const { hash, inv } = found;
         const maxUses = inv.maxUses || 1, uses = inv.uses || 0;
-        if (!b.username) return json({ role: inv.role, roleLabel: ROLE_LABELS[inv.role], note: inv.note, expiresAt: inv.expiresAt, remaining: maxUses - uses });
+        if (!b.username) return json({ role: inv.role, roleLabel: ROLE_LABELS[inv.role], note: inv.note, remaining: maxUses - uses });
         const username = String(b.username || "").trim().toLowerCase(), name = String(b.name || "").trim().slice(0, 80), password = String(b.password || "");
         if (!USERNAME_RE.test(username)) return fail("Identifiant : 3 à 32 caractères, lettres minuscules, chiffres, point, tiret ou trait bas.", 400);
         if (!name) return fail("Nom obligatoire.", 400);

@@ -25,6 +25,10 @@ main{padding:16px;max-width:1400px;margin:auto}
 .panel h1{margin:0;font-family:Georgia,"Times New Roman",serif;font-size:1.3rem;color:var(--navy)}
 .panel p{margin:0;color:var(--muted)}
 .panel label{font-weight:600;font-size:.85rem;margin-top:4px}
+.panel .fields{display:grid;gap:6px}.panel .fields label{margin-top:8px}.panel .fields input{width:100%;box-sizing:border-box}
+.panel .role-tag{justify-self:start;margin:0;padding:4px 12px;border-radius:999px;background:var(--navy);color:var(--gold-l);font-weight:700;font-size:.9rem}
+.invite-acts{margin-top:10px}.invite-acts .btn{flex:1 1 auto}
+@media (max-width:440px){.panel{margin:24px 12px}}
 .panel input,.form-inline input,.form-inline select,.bar input,.bar select,td select{padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--paper)}
 input:focus,select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(232,185,60,.25)}
 .err{color:var(--danger);margin:0;min-height:1.2em}
@@ -106,14 +110,15 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 <form class="panel" id="invite" hidden>
   <h1>Créer votre compte</h1>
   <p id="iWhy">Vérification du lien…</p>
-  <div id="iFields" hidden>
+  <p class="role-tag" id="iRoleTag" hidden></p>
+  <div class="fields" id="iFields" hidden>
     <label for="iUser">Identifiant (pour vous connecter)</label><input id="iUser" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex. a.ngono" required>
     <label for="iName">Nom et prénom</label><input id="iName" autocomplete="name" required>
     <label for="iPw">Mot de passe (8 caractères au moins)</label><input id="iPw" type="password" autocomplete="new-password" required>
     <label for="iPw2">Confirmer le mot de passe</label><input id="iPw2" type="password" autocomplete="new-password" required>
   </div>
   <p class="err" id="iErr"></p>
-  <div class="acts"><button class="btn primary" id="iGo" hidden>Créer mon compte</button><button class="btn" type="button" id="iLogin">J'ai déjà un compte</button></div>
+  <div class="acts invite-acts"><button class="btn primary" id="iGo" hidden>Créer mon compte</button><button class="btn" type="button" id="iLogin">J'ai déjà un compte</button></div>
 </form>
 
 <!-- Changement de mot de passe (obligatoire après un mot de passe provisoire) -->
@@ -165,7 +170,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     </div>
     <div class="card">
       <h2>Inviter une personne par lien</h2>
-      <p class="hint">Chaque personne qui ouvre le lien choisit elle-même son identifiant et son mot de passe. Un lien permet de créer 10 comptes au plus, tous avec le rôle choisi, et expire au bout de 72 heures.</p>
+      <p class="hint">Chaque personne qui ouvre le lien choisit elle-même son identifiant et son mot de passe. Un lien permet de créer 10 comptes au plus, tous avec le rôle choisi. Il n'expire pas : annulez-le quand il ne sert plus.</p>
       <form class="form-inline" id="newInv">
         <input id="iNote" placeholder="Pour qui ? ex. Mme Ngono (facultatif)" maxlength="80">
         <select id="iRole"><option value="lecteur">Lecteur</option><option value="gestionnaire">Gestionnaire</option><option value="administrateur">Administrateur</option></select>
@@ -646,7 +651,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       r.invitations.forEach(function (inv) {
         var row = document.createElement("div"); row.className = "inv-row";
         var t = document.createElement("span");
-        t.textContent = "Invitation " + ROLE[inv.role].toLowerCase() + (inv.note ? " pour " + inv.note : "") + " · " + ((inv.maxUses || 1) - (inv.uses || 0)) + " utilisation(s) restante(s) sur " + (inv.maxUses || 1) + (inv.usedBy && inv.usedBy.length ? " (déjà : " + inv.usedBy.join(", ") + ")" : "") + " · créée par " + inv.createdBy + " · expire le " + fmt(inv.expiresAt);
+        t.textContent = "Invitation " + ROLE[inv.role].toLowerCase() + (inv.note ? " pour " + inv.note : "") + " · " + ((inv.maxUses || 1) - (inv.uses || 0)) + " utilisation(s) restante(s) sur " + (inv.maxUses || 1) + (inv.usedBy && inv.usedBy.length ? " (déjà : " + inv.usedBy.join(", ") + ")" : "") + " · créée par " + inv.createdBy + " le " + fmt(inv.createdAt);
         var b = document.createElement("button"); b.type = "button"; b.className = "btn small"; b.textContent = "Annuler le lien";
         b.addEventListener("click", async function () {
           if (!confirm("Annuler ce lien d'invitation ? Il ne permettra plus de créer de compte (les comptes déjà créés restent).")) return;
@@ -659,12 +664,13 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   var inviteToken = "";
   function inviteFromHash() { var m = location.hash.match(/[#&]invitation=([A-Za-z0-9_-]{20,100})/); return m ? m[1] : ""; }
   async function openInvite(t) {
-    inviteToken = t; screen("invite"); $("iFields").hidden = true; $("iGo").hidden = true; $("iErr").textContent = "";
+    inviteToken = t; screen("invite"); $("iFields").hidden = true; $("iRoleTag").hidden = true; $("iGo").hidden = true; $("iErr").textContent = "";
     try {
       var res = await fetch("/api/admin/invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: t }) });
       var d = await res.json().catch(function () { return {}; });
       if (!res.ok) throw new Error(d.error || res.status);
-      $("iWhy").textContent = "Vous êtes invité(e) avec le rôle « " + d.roleLabel + " »" + (d.note ? " (" + d.note + ")" : "") + ". Le lien est valable jusqu'au " + fmt(d.expiresAt) + ".";
+      $("iWhy").textContent = "Vous êtes invité(e) à rejoindre l'administration des candidatures avec le rôle :";
+      $("iRoleTag").textContent = d.roleLabel + (d.note ? " · " + d.note : ""); $("iRoleTag").hidden = false;
       $("iFields").hidden = false; $("iGo").hidden = false; $("iUser").focus();
     } catch (e) { $("iWhy").textContent = ""; $("iErr").textContent = e.message; }
   }
