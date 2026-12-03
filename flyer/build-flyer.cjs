@@ -12,6 +12,8 @@ const URL_FORM = process.argv[2] || "https://prix-ztf-candidature.vercel.app";
 // Usage par école : node flyer/build-flyer.cjs https://…/enspy flyer-enspy  → sans le badge de date limite.
 const OUT = process.argv[3] || "flyer-prix-ztf";
 const OUT_DIR = process.argv[3] ? "ecoles" : "";
+// Numéro de contact propre à une école (facultatif) : node flyer/build-flyer.cjs https://…/fmsb flyer-fmsb "+237 6 91 19 79 21"
+const PHONE = process.argv[4];
 const dir = __dirname;
 
 (async () => {
@@ -21,12 +23,13 @@ const dir = __dirname;
     .replace("__QR__", svg).replace("__LAUREAT__", laureat)
     .replace("__TROPHEE__", "data:image/jpeg;base64," + fs.readFileSync(path.join(dir, "img/trophee.jpg")).toString("base64"))
     .split("__URL_TEXT__").join(URL_FORM.replace(/^https?:\/\//, ""))
+    .split("+33 6 52 74 80 82").join(PHONE || "+33 6 52 74 80 82")
     .replace(process.argv[3] ? /<div class="seal">.*?<\/div><\/div>/ : /$^/, "");
   fs.mkdirSync(path.join(dir, OUT_DIR), { recursive: true });
   const htmlPath = path.join(dir, OUT_DIR, "flyer.html");
   fs.writeFileSync(htmlPath, html);
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});  // CHROME_PATH : navigateur déjà installé (facultatif)
   const page = await browser.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 3 });
   await page.goto("file://" + htmlPath, { waitUntil: "networkidle" });
   await page.evaluate(() => document.fonts.ready);

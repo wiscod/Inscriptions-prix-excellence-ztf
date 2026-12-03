@@ -25,6 +25,8 @@ const SCHOOLS = [
     logo: { src: "enspy-logo.jpg", alt: "Logo de l'ENSPY", i18n: "e.enspy.logo.alt" },
     photo: { src: "enspy-batiment.jpg", alt: "Bâtiment des salles de cours de l'ENSPY", credit: "Marcell NEMG, Wikimedia Commons, CC BY-SA 4.0" },
     names: ["e.enspy.name", "e.enspy.univ"],
+    // Numéro de contact propre à l'école (appel et WhatsApp), à la place de celui de la page générale.
+    phone: { digits: "237691197921", display: "+237 6 91 19 79 21" },
   },
   {
     slug: "fmsb", short: "FMSB",
@@ -36,6 +38,8 @@ const SCHOOLS = [
     logo: { src: "fmsb-logo.jpg", alt: "Blason de l'Université de Yaoundé I", i18n: "e.fmsb.logo.alt" },
     photo: { src: "fmsb-batiment.jpg", alt: "Cour intérieure de la Faculté de médecine et des sciences biomédicales", credit: "photo fournie par la Fondation (novembre 2026)", pos: "50% 45%" },
     names: ["e.fmsb.name", "e.fmsb.univ"],
+    // Numéro de contact propre à l'école (appel et WhatsApp), à la place de celui de la page générale.
+    phone: { digits: "237691197921", display: "+237 6 91 19 79 21" },
   },
   {
     slug: "enset", short: "ENSET",
@@ -114,6 +118,15 @@ for (const s of SCHOOLS) {
     .replace('<script src="/js/affiche.js"></script>', '<script src="/js/affiche.js"></script>\n<script src="/js/ecole.js"></script>')
     .replace('<script src="/shared/form-data.js"></script>', `<script>window.ZTF_FIXED_SCHOOL = "${s.schoolId}"; window.ZTF_SCHOOL_FIELDS = ${JSON.stringify(s.fields)};</script>\n<script src="/shared/form-data.js"></script>`)
     .replace("<body>", `<body>\n<!-- Page ${s.short} : générée par scripts/pages-ecoles.mjs depuis site/index.html, ne pas modifier à la main. -->`);
+  if (s.phone) {
+    const n = html.length;
+    html = html
+      .replace('href="tel:+33652748082"', `href="tel:+${s.phone.digits}"`)
+      .replace('<span data-i18n="a.phones"></span>', `<span translate="no">${s.phone.display}</span>`)
+      .replace('href="https://wa.me/33652748082"', `href="https://wa.me/${s.phone.digits}"`)
+      .replace('<script src="/shared/form-data.js"></script>', `<script>window.ZTF_CONTACT_PHONE = ${JSON.stringify(s.phone)};</script>\n<script src="/shared/form-data.js"></script>`);
+    if (html.includes("33652748082") || html.includes("a.phones") || html.length === n) throw new Error("numéro de contact non remplacé pour " + s.slug);
+  }
   if (html.includes('class="head"') || !html.includes("/js/ecole.js") || !html.includes("/js/submit.js")) throw new Error("remplacement incomplet pour " + s.slug);
   mkdirSync(new URL(`site/${s.slug}/`, root), { recursive: true });
   writeFileSync(new URL(`site/${s.slug}/index.html`, root), html);
