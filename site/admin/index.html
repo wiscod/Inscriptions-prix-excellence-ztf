@@ -73,7 +73,7 @@ th{background:#fdf7e6;font-size:.76rem;text-transform:uppercase;letter-spacing:.
 #rows tr{cursor:pointer}#rows tr:hover{background:#fffaf0}
 .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600;background:#f1ead4}
 .tag.ok{background:#e6f4ea;color:var(--ok)}.tag.edited{background:#e8eefc;color:#1d3a8a}
-.edits{display:grid;gap:8px}.edits li{list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.edits ul{margin:0;padding:0}.edits b{display:block;margin-bottom:2px}.edits span{display:block;font-size:.85rem;color:var(--muted,#666)}.tag.wait{background:#fff1d6;color:#8a5a00}.tag.off{background:#f3f3f3;color:#888}
+.edits{display:grid;gap:8px}.edits li{list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.edits ul{margin:0;padding:0}.edits b{display:block;margin-bottom:2px}.edits span{display:block;font-size:.85rem;color:var(--muted,#666)}.tag.off{background:#f3f3f3;color:#888}
 .more{text-align:center;padding:12px}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
 .card h2{margin:0 0 10px;font-size:1rem;color:var(--navy)}
@@ -100,6 +100,79 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 .hint{margin:0 0 10px;color:var(--muted);font-size:.88rem}
 .inv-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}
 .dl-msg{color:var(--muted);font-size:.85rem;align-self:center}
+/* Envois inachevés : fond légèrement ambré, filet pointillé à gauche (le pointillé dit « pas terminé ») */
+.exports{display:contents}
+.tag.wait{background:#fff6e2;color:#8a5a00;box-shadow:inset 0 0 0 1px #e3bd6b}
+#rows tr.draft td{background:#fffbf1;color:#4b5175}
+#rows tr.draft td:first-child{border-left:3px dashed #ddb257}
+#rows tr.draft:hover td{background:#fff5dd}
+#rows tr:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+#rows td.m{display:none}
+
+/* ---------- Téléphone ---------- */
+@media (max-width:760px){
+  body{font-size:15px}
+  header{padding:10px 14px;gap:8px}
+  header b{font-size:.98rem;line-height:1.2}header small{display:none}
+  .mark{width:32px;height:32px;font-size:.66rem}
+  .who{width:100%;justify-content:space-between;gap:8px;padding-top:8px;border-top:1px solid #f1ead4}
+  .who>span{min-width:0;font-size:.8rem;line-height:1.25}.who b{display:block;font-size:.88rem}
+  .who .sep{display:none}
+  .who .btn{flex:none;margin-left:auto}.who .btn+.btn{margin-left:0}
+  main{padding:0 12px 24px}
+  .tabs{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -12px 12px;padding:0 12px}
+  .tabs button{flex:1;padding:13px 8px}
+  input,select{font-size:16px}
+  .btn{min-height:44px}.btn.small{min-height:38px;padding:7px 12px}
+  .bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .bar input{min-width:0;grid-column:1/-1}
+  .bar select{min-width:0;width:100%}
+  #fSchool{grid-column:1/-1}
+  .exports{display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-column:1/-1}
+  .exports .btn{font-size:.86rem;padding:8px 10px;line-height:1.2}
+  .count{grid-column:1/-1;margin:2px 0 0;font-size:.85rem}
+  #dosWrap{background:none;border:0;border-radius:0;overflow:visible}
+  #tDossiers table{min-width:0}
+  #tDossiers thead{display:none}
+  #rows,#rows tr{display:block}
+  #rows tr{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+  #rows tr:hover{background:var(--paper)}
+  #rows td{display:none}
+  #rows td.m{display:grid;gap:5px;padding:12px 14px 11px;border:0;background:none}
+  #rows tr.draft{background:#fffbf1;border:1px dashed #ddb257}
+  #rows tr.draft td.m{color:var(--ink)}
+  .m-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+  .m-name{font-family:Georgia,"Times New Roman",serif;font-size:1.06rem;color:var(--navy);line-height:1.25}
+  .m-tags{flex:none;display:flex;gap:4px}
+  .m-school{font-weight:600;font-size:.92rem}
+  .m-meta{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--muted);font-size:.86rem}
+  .m-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-top:3px;padding-top:7px;border-top:1px solid #f1ead4;color:var(--muted);font-size:.78rem}
+  .more .btn{width:100%}
+  /* Comptes et journal : une carte par ligne, titre de colonne à gauche */
+  #tComptes .tablewrap,#tJournal .tablewrap{background:none;border:0;overflow:visible}
+  #tComptes table,#tJournal table,#tComptes tbody,#tJournal tbody,#tComptes tr,#tJournal tr{display:block}
+  #tComptes thead,#tJournal thead{display:none}
+  #tComptes tr,#tJournal tr{background:var(--paper);border:1px solid var(--line);border-radius:12px;margin-bottom:10px;padding:6px 0}
+  #tComptes td,#tJournal td{display:grid;grid-template-columns:7.5em 1fr;gap:10px;padding:5px 14px;border:0;overflow-wrap:anywhere}
+  #tComptes td::before,#tJournal td::before{content:attr(data-label);color:var(--muted);font-size:.82rem}
+  #tComptes td:empty,#tJournal td:empty{display:none}
+  #tComptes td select{width:100%}
+  #tComptes td>.tag{justify-self:start}
+  #tJournal .bar input{grid-column:1/-1}#tJournal .bar .btn{grid-column:1/-1}
+  .card{padding:14px}
+  .form-inline{display:grid;grid-template-columns:1fr}
+  .form-inline input,.form-inline select{width:100%;min-width:0!important}
+  /* Fiche d'un dossier : plein écran */
+  dialog{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border-radius:0}
+  .dlg-h{padding:10px 14px}.dlg-b{padding:4px 14px 28px}
+  dl{grid-template-columns:1fr;gap:0}
+  dt{font-size:.8rem;margin-top:9px}dd{font-size:.98rem}
+  .files button{flex-direction:column;gap:2px;padding:10px 12px}
+  .dl-bar{flex-direction:column;align-items:stretch}.dl-bar .btn{width:100%}
+  .danger-zone{flex-direction:column;align-items:stretch}.danger-zone .btn{width:100%}
+  .acts .btn{flex:1 1 auto}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -107,7 +180,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 <p class="net" id="net" role="status" hidden></p>
 <header>
   <div class="brand"><span class="mark">ZTF</span><div><b>Candidatures au Prix d'Excellence ZTF</b><small>Administration · accès réservé à la Fondation</small></div></div>
-  <div class="who" id="who" hidden><span><b id="whoName"></b> · <span id="whoRole"></span></span><button class="btn small" id="pwBtn">Mon mot de passe</button><button class="btn small" id="logout">Se déconnecter</button></div>
+  <div class="who" id="who" hidden><span><b id="whoName"></b><span class="sep"> · </span><span id="whoRole"></span></span><button class="btn small" id="pwBtn">Mon mot de passe</button><button class="btn small" id="logout">Se déconnecter</button></div>
 </header>
 
 <!-- Connexion -->
@@ -186,16 +259,18 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   <section id="tDossiers">
     <div class="bar">
       <input id="q" type="search" placeholder="Rechercher : nom, numéro, école, ville, téléphone…">
-      <select id="fStatus"><option value="soumis">Dossiers envoyés</option><option value="en_cours">Envois inachevés</option><option value="">Tous les états</option></select>
-      <select id="fCycle"><option value="">Secondaire et supérieur</option><option value="secondary">Secondaire</option><option value="higher">Supérieur</option></select>
-      <select id="fSchool"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles de la liste</option><option value="new">Écoles à vérifier (hors liste)</option></select>
-      <button class="btn" id="csv">Exporter en CSV</button>
-      <button class="btn" id="pdf" hidden>Exporter en PDF</button>
-      <button class="btn" id="xlsx" hidden>Exporter en Excel</button>
-      <button class="btn" id="batch" hidden>Télécharger les dossiers (ZIP)</button>
+      <select id="fStatus" aria-label="État du dossier"><option value="">Tous les états</option><option value="soumis">Dossiers envoyés</option><option value="en_cours">Envois inachevés</option></select>
+      <select id="fCycle" aria-label="Cycle"><option value="">Secondaire et supérieur</option><option value="secondary">Secondaire</option><option value="higher">Supérieur</option></select>
+      <select id="fSchool" aria-label="École"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles de la liste</option><option value="new">Écoles à vérifier (hors liste)</option></select>
+      <div class="exports">
+        <button class="btn" id="csv">Exporter en CSV</button>
+        <button class="btn" id="pdf" hidden>Exporter en PDF</button>
+        <button class="btn" id="xlsx" hidden>Exporter en Excel</button>
+        <button class="btn" id="batch" hidden>Télécharger les dossiers (ZIP)</button>
+      </div>
       <span class="count" id="count"></span>
     </div>
-    <div class="tablewrap"><table>
+    <div class="tablewrap" id="dosWrap"><table>
       <thead><tr><th title="Numéro dans la liste affichée">N°</th><th>Reçu le</th><th>N° de dossier</th><th>Nom</th><th>Prénom</th><th>Téléphone</th><th>Cycle</th><th>Classe / niveau</th><th>Série / domaine</th><th>École</th><th>Moyenne</th><th>Fichiers</th><th>État</th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
@@ -384,23 +459,42 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   function render() {
     var list = filtered(), tb = $("rows");
     tb.innerHTML = "";
-    list.forEach(function (d, i) {
-      var tr = document.createElement("tr"), f = d.fields;
-      [String(i + 1), fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", value(d, "level"), value(d, "field_of_study"), f.institution_name + (f.school_is_new ? " (à vérifier)" : ""), value(d, "average"), String(d.files.length)]
-        .forEach(function (v) { var td = document.createElement("td"); td.textContent = v || ""; tr.appendChild(td); });
-      var td = document.createElement("td"), s = document.createElement("span");
-      s.className = "tag " + (d.status === "soumis" ? "ok" : "wait"); s.textContent = d.status === "soumis" ? "Envoyé" : "Inachevé";
-      td.appendChild(s);
+    var drafts = 0;
+    function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+    function tags(d) {
+      var box = document.createDocumentFragment(), sent = d.status === "soumis";
+      box.appendChild(el("span", "tag " + (sent ? "ok" : "wait"), sent ? "Envoyé" : "Inachevé"));
       if (d.edits && d.edits.length) {
-        var m = document.createElement("span"); m.className = "tag edited"; m.textContent = "Modifié";
+        var m = el("span", "tag edited", "Modifié");
         m.title = "Modifié par le candidat le " + fmt(d.updatedAt) + (d.edits.length > 1 ? " (" + d.edits.length + " fois)" : "");
-        td.appendChild(document.createTextNode(" ")); td.appendChild(m);
+        box.appendChild(document.createTextNode(" ")); box.appendChild(m);
       }
-      tr.appendChild(td);
+      return box;
+    }
+    list.forEach(function (d, i) {
+      var tr = document.createElement("tr"), f = d.fields, school = (f.institution_name || "") + (f.school_is_new ? " (à vérifier)" : "");
+      if (d.status !== "soumis") { tr.className = "draft"; drafts++; }
+      [String(i + 1), fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", value(d, "level"), value(d, "field_of_study"), school, value(d, "average"), String(d.files.length)]
+        .forEach(function (v) { var td = document.createElement("td"); td.textContent = v || ""; tr.appendChild(td); });
+      var td = document.createElement("td"); td.appendChild(tags(d)); tr.appendChild(td);
+      // Fiche condensée, affichée à la place des colonnes sur téléphone
+      var m = el("td", "m"), top = el("div", "m-top"), name = [f.last_name, f.first_name].filter(Boolean).join(" ");
+      top.appendChild(el("b", "m-name", name || "Sans nom")); var tg = el("span", "m-tags"); tg.appendChild(tags(d)); top.appendChild(tg); m.appendChild(top);
+      if (school) m.appendChild(el("div", "m-school", school));
+      var meta = el("div", "m-meta");
+      [CYCLE[f.cycle], value(d, "level"), value(d, "field_of_study") !== "Non applicable" ? value(d, "field_of_study") : "", value(d, "average") ? "Moyenne " + value(d, "average") : ""]
+        .filter(Boolean).forEach(function (v) { meta.appendChild(el("span", "", v)); });
+      if (meta.childNodes.length) m.appendChild(meta);
+      var foot = el("div", "m-foot");
+      foot.appendChild(el("span", "", "N° " + (i + 1) + " · " + d.id));
+      foot.appendChild(el("span", "", (d.status === "soumis" ? "Reçu le " : "Commencé le ") + fmt(d.submittedAt || d.createdAt)));
+      m.appendChild(foot); tr.appendChild(m);
+      tr.tabIndex = 0;
       tr.addEventListener("click", function () { openDossier(d.id); });
+      tr.addEventListener("keydown", function (e) { if (e.key === "Enter") openDossier(d.id); });
       tb.appendChild(tr);
     });
-    $("count").textContent = list.length + " affiché(s) · " + items.length + " chargé(s) sur " + total;
+    $("count").textContent = list.length + " affiché(s)" + (drafts ? ", dont " + drafts + " inachevé(s)" : "") + " · " + items.length + " chargé(s) sur " + total;
     $("more").hidden = items.length >= total;
   }
   async function load(reset) {
@@ -755,7 +849,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       var cells = vals.map(function (v, k) { return doc.splitTextToSize(pdfText(v), PDF_COLS[k][1] - 2.4).slice(0, 4); });
       var h = Math.max.apply(null, cells.map(function (c) { return c.length; })) * LH + 2.6;
       if (y + h > H - 12) { doc.addPage(); head(); }
-      if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, h, "F"); }
+      if (d.status !== "soumis") { doc.setFillColor(255, 243, 214); doc.rect(M, y, W - 2 * M, h, "F"); }
+      else if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, h, "F"); }
       doc.setTextColor(13, 19, 48);
       var x = M; cells.forEach(function (c, k) { doc.text(c, x + 1.2, y + 3.6, { lineHeightFactor: 1.15 }); x += PDF_COLS[k][1]; });
       y += h; doc.setDrawColor(231, 220, 188); doc.setLineWidth(0.2); doc.line(M, y, W - M, y);
@@ -874,6 +969,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
         acts.appendChild(reset); acts.appendChild(toggle); tdAct.appendChild(acts); tr.appendChild(tdAct);
         tb.appendChild(tr);
       });
+      labelCells(tb);
     } catch (e) { if (e.message !== "401") tb.innerHTML = "<tr><td colspan=6>Erreur : " + e.message + "</td></tr>"; }
   }
   async function act(username, action, role) {
@@ -885,6 +981,12 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     loadAccounts();
   }
 
+  // Sur téléphone, chaque ligne devient une carte : chaque cellule reprend le titre de sa colonne.
+  function labelCells(tb) {
+    var heads = Array.prototype.map.call(tb.parentNode.querySelectorAll("thead th"), function (th) { return th.textContent; });
+    Array.prototype.forEach.call(tb.rows, function (tr) { Array.prototype.forEach.call(tr.cells, function (td, i) { if (heads[i]) td.setAttribute("data-label", heads[i]); }); });
+  }
+
   /* ---------- Journal ---------- */
   function renderJournal() {
     var q = $("jq").value.trim().toLowerCase(), tb = $("jRows"); tb.innerHTML = "";
@@ -894,6 +996,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       [fmt(e.at), e.user, e.action, e.target, e.detail].forEach(function (v) { var td = document.createElement("td"); td.textContent = v || ""; tr.appendChild(td); });
       tb.appendChild(tr);
     });
+    labelCells(tb);
     $("jCount").textContent = list.length + " action(s) affichée(s) sur les " + journal.length + " plus récentes";
   }
   async function loadJournal() {
