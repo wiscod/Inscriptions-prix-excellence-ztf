@@ -190,6 +190,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       <select id="fCycle"><option value="">Secondaire et supérieur</option><option value="secondary">Secondaire</option><option value="higher">Supérieur</option></select>
       <select id="fSchool"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles de la liste</option><option value="new">Écoles à vérifier (hors liste)</option></select>
       <button class="btn" id="csv">Exporter en CSV</button>
+      <button class="btn" id="pdf" hidden>Exporter en PDF</button>
+      <button class="btn" id="xlsx" hidden>Exporter en Excel</button>
       <button class="btn" id="batch" hidden>Télécharger les dossiers (ZIP)</button>
       <span class="count" id="count"></span>
     </div>
@@ -206,7 +208,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       <form class="form-inline" id="newAcc">
         <input id="nUser" placeholder="Identifiant, ex. a.ngono" autocapitalize="none" spellcheck="false" required>
         <input id="nName" placeholder="Nom et prénom" required>
-        <select id="nRole"><option value="lecteur">Lecteur : consulte les dossiers et les pièces</option><option value="gestionnaire">Gestionnaire : télécharge en ZIP et peut supprimer</option><option value="administrateur">Administrateur : gère aussi les comptes</option></select>
+        <select id="nRole"><option value="lecteur">Lecteur : consulte les dossiers et les pièces</option><option value="gestionnaire">Gestionnaire : télécharge en ZIP, exporte en PDF/Excel, peut supprimer</option><option value="administrateur">Administrateur : gère aussi les comptes</option></select>
         <button class="btn primary">Créer</button>
       </form>
       <p class="err" id="accErr"></p>
@@ -259,7 +261,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   var RANK = { lecteur: 0, gestionnaire: 1, administrateur: 2 };
   var ROLE = { lecteur: "Lecteur", gestionnaire: "Gestionnaire", administrateur: "Administrateur" };
   var ROLE_DESC = { lecteur: "Vous pourrez consulter les dossiers de candidature et leurs pièces jointes.",
-    gestionnaire: "Vous pourrez consulter les dossiers, les télécharger en ZIP et supprimer un dossier.",
+    gestionnaire: "Vous pourrez consulter les dossiers, les télécharger en ZIP, exporter la liste en PDF ou Excel et supprimer un dossier.",
     administrateur: "Vous pourrez tout faire, y compris gérer les comptes et les invitations." };
 
   var LABELS = [
@@ -338,7 +340,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     if (user.bootstrap) { screen("boot"); return; }
     if (user.mustChange) { $("pwWhy").textContent = "Votre mot de passe est provisoire : choisissez-en un nouveau."; $("pwCancel").hidden = true; screen("pwForm"); return; }
     document.querySelectorAll("[data-admin]").forEach(function (b) { b.hidden = !can("administrateur"); });
-    $("batch").hidden = !can("gestionnaire");
+    ["batch", "pdf", "xlsx"].forEach(function (id) { $(id).hidden = !can("gestionnaire"); });
     screen("app"); tab("tDossiers"); load(true);
   }
   function logout(msg) {
@@ -683,6 +685,130 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     finally { btn.disabled = false; btn.textContent = "Exporter en CSV"; }
   }
 
+  /* ---------- Export de la liste en PDF et en Excel (gestionnaires et administrateurs) ----------
+     Les deux exports reprennent les dossiers affichés : mêmes filtres et même recherche que la liste. */
+  async function loadAll(btn) {
+    while (items.length < total) { btn.textContent = "Chargement " + items.length + " / " + total + "…"; await load(false); }
+  }
+  function filterSummary() {
+    var parts = [];
+    ["fStatus", "fCycle", "fSchool"].forEach(function (id) { var s = $(id); if (s.value) parts.push(s.options[s.selectedIndex].textContent); });
+    var q = $("q").value.trim(); if (q) parts.push("recherche « " + q + " »");
+    return parts.length ? parts.join(" · ") : "aucun filtre";
+  }
+  function stateLabel(d) { return (d.status === "soumis" ? "Envoyé" : "Inachevé") + (d.edits && d.edits.length ? " (modifié)" : ""); }
+  function exportName(ext) { return "candidatures-prix-ztf-" + new Date().toISOString().slice(0, 10) + "." + ext; }
+  async function runExport(id, label, action, build) {
+    var btn = $(id); btn.disabled = true;
+    try {
+      await loadAll(btn);
+      var rows = filtered();
+      if (!rows.length) { alert("Aucun dossier à exporter avec ces filtres."); return; }
+      btn.textContent = "Création du fichier…";
+      triggerDownload(await build(rows), exportName(id === "pdf" ? "pdf" : "xlsx"));
+      api("events", { method: "POST", body: { action: action, detail: rows.length + " dossier(s) · " + filterSummary() } }).catch(function () {});
+    } catch (e) { if (e.message !== "401") alert("Export impossible : " + e.message); }
+    finally { btn.disabled = false; btn.textContent = label; }
+  }
+
+  // jsPDF est déjà servi pour la fiche du candidat (/vendor) ; repli sur cdnjs si le fichier manque.
+  var JSPDF_URLS = ["/vendor/jspdf-2.5.1.umd.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"], jsPdfPromise = null;
+  function loadJsPDF() {
+    if (window.jspdf) return Promise.resolve(window.jspdf.jsPDF);
+    if (jsPdfPromise) return jsPdfPromise;
+    var attempt = function (i) {
+      return new Promise(function (ok, ko) {
+        var s = document.createElement("script"); s.src = JSPDF_URLS[i];
+        s.onload = function () { window.jspdf ? ok(window.jspdf.jsPDF) : ko(new Error("jsPDF")); };
+        s.onerror = function () { s.remove(); ko(new Error("jsPDF")); };
+        document.head.appendChild(s);
+      }).catch(function (e) { if (i + 1 < JSPDF_URLS.length) return attempt(i + 1); throw e; });
+    };
+    jsPdfPromise = attempt(0).catch(function () { jsPdfPromise = null; throw new Error("module PDF introuvable (connexion ?)"); });
+    return jsPdfPromise;
+  }
+  // Les polices standard du PDF ne couvrent que l'alphabet latin courant : on remplace les autres caractères.
+  function pdfText(s) { return String(s == null ? "" : s).replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/…/g, "...").replace(/\s+/g, " ").replace(/[^\x20-\xFF]/g, "?"); }
+  var PDF_COLS = [["N°", 8], ["Reçu le", 20], ["N° de dossier", 22], ["Nom", 26], ["Prénom", 26], ["Téléphone", 26], ["Cycle", 17],
+    ["Classe / niveau", 28], ["Série / domaine", 30], ["École", 44], ["Moyenne", 14], ["État", 16]];
+  async function buildPdf(rows) {
+    var JsPDF = await loadJsPDF();
+    var doc = new JsPDF({ unit: "mm", format: "a4", orientation: "landscape" }), W = 297, H = 210, M = 10, LH = 3.3, y = 0;
+    var stamp = new Date().toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
+    function head() {
+      doc.setFillColor(232, 185, 60); doc.rect(0, 0, W, 2, "F");
+      doc.setTextColor(6, 16, 74); doc.setFont("times", "bold"); doc.setFontSize(15);
+      doc.text(pdfText("Prix ZTF de l'excellence · Liste des candidatures"), M, 12);
+      doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(93, 100, 136);
+      doc.text(pdfText(rows.length + " dossier(s) · " + filterSummary() + " · exporté le " + stamp + " par " + (me.name || me.username)), M, 17.5);
+      y = 22;
+      doc.setFillColor(6, 16, 74); doc.rect(M, y, W - 2 * M, 7, "F");
+      doc.setTextColor(255, 243, 196); doc.setFont("helvetica", "bold"); doc.setFontSize(7.5);
+      var x = M; PDF_COLS.forEach(function (c) { doc.text(pdfText(c[0]), x + 1.2, y + 4.6); x += c[1]; });
+      y += 7; doc.setFont("helvetica", "normal");
+    }
+    head();
+    rows.forEach(function (d, i) {
+      var f = d.fields;
+      var vals = [String(i + 1), fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", value(d, "level"),
+        value(d, "field_of_study"), (f.institution_name || "") + (f.school_is_new ? " (à vérifier)" : ""), value(d, "average"), stateLabel(d)];
+      var cells = vals.map(function (v, k) { return doc.splitTextToSize(pdfText(v), PDF_COLS[k][1] - 2.4).slice(0, 4); });
+      var h = Math.max.apply(null, cells.map(function (c) { return c.length; })) * LH + 2.6;
+      if (y + h > H - 12) { doc.addPage(); head(); }
+      if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, h, "F"); }
+      doc.setTextColor(13, 19, 48);
+      var x = M; cells.forEach(function (c, k) { doc.text(c, x + 1.2, y + 3.6, { lineHeightFactor: 1.15 }); x += PDF_COLS[k][1]; });
+      y += h; doc.setDrawColor(231, 220, 188); doc.setLineWidth(0.2); doc.line(M, y, W - M, y);
+    });
+    var n = doc.getNumberOfPages();
+    for (var p = 1; p <= n; p++) {
+      doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(93, 100, 136);
+      doc.text(pdfText("Document interne · Prix ZTF de l'excellence"), M, H - 6);
+      doc.text("Page " + p + " / " + n, W - M, H - 6, { align: "right" });
+    }
+    return doc.output("blob");
+  }
+
+  /* Classeur Excel (.xlsx) : une feuille, en-tête figé avec filtres, toutes les colonnes de la fiche.
+     Fichier écrit à la main (XML dans un ZIP), sans bibliothèque. */
+  function xmlEsc(s) { return String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function colRef(i) { var s = ""; i++; while (i) { var m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; }
+  function buildXlsx(rows) {
+    var cols = [["N°", 6, function (d, i) { return i + 1; }], ["N° de dossier", 16, function (d) { return d.id; }],
+      ["État", 16, stateLabel], ["Envoyé le", 17, function (d) { return fmt(d.submittedAt); }]];
+    LABELS.forEach(function (g) { g[1].forEach(function (p) {
+      var w = p[0] === "motivation" ? 60 : p[0] === "institution_name" ? 40 : p[0] === "email" ? 30 : 20;
+      cols.push([p[1], w, function (d) { var v = value(d, p[0]); if (p[0] === "average" && /^\d+([.,]\d+)?$/.test(v)) return Number(v.replace(",", ".")); return v; }]);
+    }); });
+    Object.keys(FILE_LABELS).forEach(function (k) { cols.push([FILE_LABELS[k] + " (fichiers)", 36, function (d) { return d.files.filter(function (f) { return f.field === k; }).map(function (f) { return f.name; }).join(" | "); }]); });
+    function cell(v, r, c, style) {
+      var ref = colRef(c) + r;
+      if (typeof v === "number" && isFinite(v)) return '<c r="' + ref + '"' + (style ? ' s="' + style + '"' : "") + "><v>" + v + "</v></c>";
+      v = v == null ? "" : String(v).slice(0, 32000);
+      if (!v) return "";
+      return '<c r="' + ref + '" t="inlineStr"' + (style ? ' s="' + style + '"' : "") + '><is><t xml:space="preserve">' + xmlEsc(v) + "</t></is></c>";
+    }
+    var last = colRef(cols.length - 1) + (rows.length + 1);
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      "<cols>" + cols.map(function (c, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + c[1] + '" customWidth="1"/>'; }).join("") + "</cols><sheetData>" +
+      '<row r="1">' + cols.map(function (c, i) { return cell(c[0], 1, i, 1); }).join("") + "</row>" +
+      rows.map(function (d, j) { return '<row r="' + (j + 2) + '">' + cols.map(function (c, i) { return cell(c[2](d, j), j + 2, i, 0); }).join("") + "</row>"; }).join("") +
+      '</sheetData><autoFilter ref="A1:' + last + '"/></worksheet>';
+    var X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    var files = {
+      "[Content_Types].xml": X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+      "_rels/.rels": X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+      "xl/workbook.xml": X + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Candidatures" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Candidatures!$A$1:$' + colRef(cols.length - 1) + "$" + (rows.length + 1) + "</definedName></definedNames></workbook>",
+      "xl/_rels/workbook.xml.rels": X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>',
+      "xl/styles.xml": X + '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFF3C4"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF06104A"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+      "xl/worksheets/sheet1.xml": sheet
+    };
+    var enc = new TextEncoder();
+    var zip = makeZip(Object.keys(files).map(function (k) { return { name: k, data: enc.encode(files[k]) }; }));
+    return new Blob([zip], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+
   /* ---------- Comptes ---------- */
   function showTemp(username, pw) {
     var box = $("tempBox"); box.hidden = false; box.innerHTML = "";
@@ -859,6 +985,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   $("logout").addEventListener("click", function () { logout(); });
   $("more").addEventListener("click", function () { load(false); });
   $("csv").addEventListener("click", exportCsv);
+  $("pdf").addEventListener("click", function () { runExport("pdf", "Exporter en PDF", "export PDF", buildPdf); });
+  $("xlsx").addEventListener("click", function () { runExport("xlsx", "Exporter en Excel", "export Excel", buildXlsx); });
   $("batch").addEventListener("click", openBatch);
   $("bGo").addEventListener("click", runBatch);
   $("bClose").addEventListener("click", function () { $("batchDlg").close(); });
