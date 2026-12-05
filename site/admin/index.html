@@ -843,7 +843,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     var JsPDF = await loadJsPDF();
     var doc = new JsPDF({ unit: "mm", format: "a4", orientation: "landscape" }), W = 297, H = 210, M = 10, LH = 3.3, y = 0;
     var stamp = new Date().toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
-    function head() {
+    function head(cols) {
+      cols = cols || PDF_COLS;
       doc.setFillColor(232, 185, 60); doc.rect(0, 0, W, 2, "F");
       doc.setTextColor(6, 16, 74); doc.setFont("times", "bold"); doc.setFontSize(15);
       doc.text(pdfText("Prix ZTF de l'excellence · Liste des candidatures"), M, 12);
@@ -852,11 +853,32 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       y = 22;
       doc.setFillColor(6, 16, 74); doc.rect(M, y, W - 2 * M, 7, "F");
       doc.setTextColor(255, 243, 196); doc.setFont("helvetica", "bold"); doc.setFontSize(7.5);
-      var x = M; PDF_COLS.forEach(function (c) { doc.text(pdfText(c[0]), x + 1.2, y + 4.6); x += c[1]; });
+      var x = M; cols.forEach(function (c) { if (c[2]) doc.text(pdfText(c[0]), x + c[1] - 2, y + 4.6, { align: "right" }); else doc.text(pdfText(c[0]), x + 1.2, y + 4.6); x += c[1]; });
       y += 7; doc.setFont("helvetica", "normal");
     }
     var groups = schoolGroups(rows);
-    head();
+    // Première page : total des dossiers par école (du plus grand nombre au plus petit), puis le total général.
+    var REC_COLS = [["École", 192], ["Dossiers", 28, 1], ["Envoyés", 28, 1], ["Inachevés", 29, 1]];
+    var recRow = function (vals, i, bold) {
+      var name = doc.splitTextToSize(pdfText(vals[0]), REC_COLS[0][1] - 2.4).slice(0, 2), h = name.length * LH + 3;
+      if (y + h > H - 12) { doc.addPage(); head(REC_COLS); }
+      if (bold) { doc.setFillColor(255, 243, 196); doc.rect(M, y, W - 2 * M, h, "F"); doc.setFillColor(232, 185, 60); doc.rect(M, y, 1.4, h, "F"); }
+      else if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, h, "F"); }
+      doc.setTextColor(13, 19, 48); doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(bold ? 9 : 8.5);
+      doc.text(name, M + (bold ? 3.5 : 1.2), y + 4, { lineHeightFactor: 1.15 });
+      var x = M + REC_COLS[0][1];
+      for (var k = 1; k < 4; k++) { x += REC_COLS[k][1]; doc.text(String(vals[k]), x - 2, y + 4, { align: "right" }); }
+      y += h; doc.setDrawColor(231, 220, 188); doc.setLineWidth(0.2); doc.line(M, y, W - M, y);
+    };
+    head(REC_COLS);
+    var sentAll = 0;
+    groups.slice().sort(function (a, b) { return b.rows.length - a.rows.length || a.name.localeCompare(b.name, "fr", { sensitivity: "base" }); }).forEach(function (g, i) {
+      var sent = g.rows.filter(function (d) { return d.status === "soumis"; }).length; sentAll += sent;
+      recRow([g.name + (g.check ? " (à vérifier)" : ""), g.rows.length, sent, g.rows.length - sent], i, false);
+    });
+    recRow(["Total : " + groups.length + " école" + (groups.length > 1 ? "s" : ""), rows.length, sentAll, rows.length - sentAll], 0, true);
+    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
+    doc.addPage(); head();
     groups.forEach(function (g) {
       var lines = g.rows.map(function (d, i) {
         var f = d.fields;
