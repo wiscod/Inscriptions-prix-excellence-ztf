@@ -121,6 +121,8 @@ export default {
           const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit")) || 100));
           const paths = (await listAll("candidatures/")).map((b) => b.pathname).sort().reverse();
           const items = (await Promise.all(paths.slice(offset, offset + limit).map((p) => readJSON(p)))).filter(Boolean).map(strip);
+          // Première page = ouverture ou rechargement de la liste (les pages suivantes ne sont pas notées).
+          if (offset === 0) await logEvent(r.user, "liste consultée", "", `${paths.length} dossier(s)`);
           return json({ total: paths.length, offset, limit, items });
         }
         if (!ID_RE.test(id)) return fail("Numéro de dossier invalide.", 400);
