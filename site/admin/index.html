@@ -101,7 +101,18 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 .inv-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:.9rem}
 .dl-msg{color:var(--muted);font-size:.85rem;align-self:center}
 /* Envois inachevés : fond légèrement ambré, filet pointillé à gauche (le pointillé dit « pas terminé ») */
-.exports{display:contents}
+/* Menu « Exporter » : un bouton, une liste de formats avec icône */
+.exports{position:relative;display:inline-block}
+#expBtn{display:inline-flex;align-items:center;gap:8px;background:var(--navy);border-color:var(--navy);color:var(--gold-l)}
+#expBtn:hover{border-color:var(--gold)}#expBtn .ico{width:18px;height:18px}
+#expBtn .chev{width:12px;height:12px;transition:transform .15s}#expBtn[aria-expanded=true] .chev{transform:rotate(180deg)}
+.exp-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:30;width:310px;background:var(--paper);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:12px;padding:6px;box-shadow:0 18px 40px -18px rgba(6,16,74,.35)}
+.exp-h{margin:4px 8px 6px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.exp-item{display:flex;align-items:center;gap:12px;width:100%;padding:9px 10px;border:0;border-radius:8px;background:none;text-align:left;cursor:pointer;color:var(--ink)}
+.exp-item[hidden]{display:none}
+.exp-item:hover,.exp-item:focus-visible{background:#fffaf0;outline:none;box-shadow:inset 0 0 0 1px var(--line)}
+.exp-item .ico{width:26px;height:26px;flex:none}
+.exp-item b{display:block;font-size:.92rem;color:var(--navy)}.exp-item small{display:block;color:var(--muted);font-size:.78rem;line-height:1.3}
 .tag.wait{background:#fff6e2;color:#8a5a00;box-shadow:inset 0 0 0 1px #e3bd6b}
 #rows tr.draft td{background:#fffbf1;color:#4b5175}
 #rows tr.draft td:first-child{border-left:3px dashed #ddb257}
@@ -136,8 +147,10 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   #rows tr.grp{background:none;border:0;border-radius:0;margin:18px 0 8px}
   #rows tr.grp:first-child{margin-top:4px}
   #rows tr.grp td{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-radius:10px;padding:9px 12px}
-  .exports{display:grid;grid-template-columns:1fr 1fr;gap:8px;grid-column:1/-1}
-  .exports .btn{font-size:.86rem;padding:8px 10px;line-height:1.2}
+  .exports{display:block;grid-column:1/-1}
+  #expBtn{width:100%;justify-content:center}
+  .exp-menu{left:0;right:0;width:auto}
+  .exp-item{padding:12px 10px}
   .count{grid-column:1/-1;margin:2px 0 0;font-size:.85rem}
   #dosWrap{background:none;border:0;border-radius:0;overflow:visible}
   #tDossiers table{min-width:0}
@@ -271,11 +284,15 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       <select id="fCycle" aria-label="Cycle"><option value="">Secondaire et supérieur</option><option value="secondary">Secondaire</option><option value="higher">Supérieur</option></select>
       <select id="fSchool" aria-label="École"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles de la liste</option><option value="new">Écoles à vérifier (hors liste)</option></select>
       <select id="fGroup" aria-label="Regrouper par"><option value="ecole">Regrouper par école</option><option value="cycle">Regrouper par cycle</option><option value="niveau">Regrouper par classe / niveau</option><option value="etat">Regrouper par état</option><option value="">Sans regroupement</option></select>
-      <div class="exports">
-        <button class="btn" id="csv">Exporter en CSV</button>
-        <button class="btn" id="pdf" hidden>Exporter en PDF</button>
-        <button class="btn" id="xlsx" hidden>Exporter en Excel</button>
-        <button class="btn" id="batch" hidden>Télécharger les dossiers (ZIP)</button>
+      <div class="exports" id="exp">
+        <button type="button" class="btn" id="expBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="expMenu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4.5 16.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="expLbl">Exporter</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="exp-menu" id="expMenu" role="menu" aria-label="Exporter les dossiers affichés" hidden>
+          <p class="exp-h">Dossiers affichés, selon les filtres</p>
+        <button type="button" role="menuitem" class="exp-item" id="pdf" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--red)"><path d="M6 2.75h8.2L19.25 7.8V20a1.25 1.25 0 0 1-1.25 1.25H6A1.25 1.25 0 0 1 4.75 20V4A1.25 1.25 0 0 1 6 2.75Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14 2.75V8h5.25" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="12" width="13" height="7" rx="1.5" fill="currentColor"/><text x="9.5" y="17.6" text-anchor="middle" font-size="5.6" font-weight="800" font-family="system-ui,sans-serif" fill="#fff">PDF</text></svg><span><b>PDF</b><small>Liste à imprimer, classée par école et par niveau</small></span></button>
+        <button type="button" role="menuitem" class="exp-item" id="xlsx" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--ok)"><path d="M6 2.75h8.2L19.25 7.8V20a1.25 1.25 0 0 1-1.25 1.25H6A1.25 1.25 0 0 1 4.75 20V4A1.25 1.25 0 0 1 6 2.75Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14 2.75V8h5.25" fill="none" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="12" width="11" height="8" rx="1.5" fill="currentColor"/><path d="m6 14 5 4.2M11 14l-5 4.2" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/></svg><span><b>Excel (.xlsx)</b><small>Toutes les informations, avec filtres</small></span></button>
+        <button type="button" role="menuitem" class="exp-item" id="csv"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--navy)"><path d="M6 2.75h8.2L19.25 7.8V20a1.25 1.25 0 0 1-1.25 1.25H6A1.25 1.25 0 0 1 4.75 20V4A1.25 1.25 0 0 1 6 2.75Z" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14 2.75V8h5.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M7.5 12.5h9M7.5 15.5h9M7.5 18.5h9M11 11v8.5" stroke="currentColor" stroke-width="1.2" fill="none"/></svg><span><b>CSV</b><small>Tableur simple, compatible partout</small></span></button>
+        <button type="button" role="menuitem" class="exp-item" id="batch" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--gold-d)"><path d="M4.75 8.5h14.5V19a1.25 1.25 0 0 1-1.25 1.25H6A1.25 1.25 0 0 1 4.75 19Z M3.75 4.75h16.5v3.75H3.75Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span><b>Dossiers complets (ZIP)</b><small>Fiches et pièces jointes à télécharger</small></span></button>
+        </div>
       </div>
       <span class="count" id="count"></span>
     </div>
@@ -797,10 +814,28 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     return new Blob(parts.concat(central, [end]), { type: "application/zip" });
   }
 
+  /* Menu « Exporter » : s'ouvre au clic, se ferme au choix d'un format, à Échap ou au clic ailleurs.
+     Pendant un export, le bouton du menu affiche l'avancement. */
+  function expOpen(open) {
+    $("expMenu").hidden = !open; $("expBtn").setAttribute("aria-expanded", String(open));
+    if (open) { var first = $("expMenu").querySelector(".exp-item:not([hidden])"); if (first) first.focus(); }
+  }
+  function busy(text) { $("expLbl").textContent = text || "Exporter"; $("expBtn").disabled = !!text; }
+  $("expBtn").addEventListener("click", function () { expOpen($("expMenu").hidden); });
+  $("expMenu").addEventListener("click", function (e) { if (e.target.closest(".exp-item")) expOpen(false); });
+  document.addEventListener("click", function (e) { if (!$("exp").contains(e.target)) expOpen(false); });
+  $("exp").addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !$("expMenu").hidden) { expOpen(false); $("expBtn").focus(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    var list = Array.prototype.slice.call($("expMenu").querySelectorAll(".exp-item:not([hidden])")), i = list.indexOf(document.activeElement);
+    if (!list.length) return; e.preventDefault();
+    if ($("expMenu").hidden) { expOpen(true); return; }
+    list[(i + (e.key === "ArrowDown" ? 1 : list.length - 1)) % list.length].focus();
+  });
   async function exportCsv() {
-    var btn = $("csv"); btn.disabled = true;
+    busy("Préparation…");
     try {
-      while (items.length < total) { btn.textContent = "Chargement " + items.length + " / " + total + "…"; await load(false); }
+      while (items.length < total) { busy("Chargement " + items.length + " / " + total + "…"); await load(false); }
       var cols = [["n", "N°"], ["id", "N° de dossier"], ["status", "État"], ["submittedAt", "Envoyé le"]];
       LABELS.forEach(function (g) { g[1].forEach(function (p) { cols.push(["f:" + p[0], p[1]]); }); });
       Object.keys(FILE_LABELS).forEach(function (k) { cols.push(["files:" + k, FILE_LABELS[k] + " (fichiers)"]); });
@@ -820,13 +855,13 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       a.download = "candidatures-prix-ztf-" + new Date().toISOString().slice(0, 10) + ".csv"; a.click();
       api("events", { method: "POST", body: { action: "export CSV", detail: rows.length + " dossier(s)" } }).catch(function () {});
     } catch (e) { if (e.message !== "401") alert("Export impossible : " + e.message); }
-    finally { btn.disabled = false; btn.textContent = "Exporter en CSV"; }
+    finally { busy(""); }
   }
 
   /* ---------- Export de la liste en PDF et en Excel (gestionnaires et administrateurs) ----------
      Les deux exports reprennent les dossiers affichés : mêmes filtres et même recherche que la liste. */
-  async function loadAll(btn) {
-    while (items.length < total) { btn.textContent = "Chargement " + items.length + " / " + total + "…"; await load(false); }
+  async function loadAll() {
+    while (items.length < total) { busy("Chargement " + items.length + " / " + total + "…"); await load(false); }
   }
   function filterSummary() {
     var parts = [];
@@ -844,16 +879,16 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     return { autres: "autres-ecoles", "new": "ecoles-a-verifier" }[$("fSchool").value] || "toutes-ecoles";
   }
   async function runExport(id, label, action, build) {
-    var btn = $(id); btn.disabled = true;
+    busy("Préparation…");
     try {
-      await loadAll(btn);
+      await loadAll();
       var rows = ordered();
       if (!rows.length) { alert("Aucun dossier à exporter avec ces filtres."); return; }
-      btn.textContent = "Création du fichier…";
+      busy("Création du fichier…");
       triggerDownload(await build(rows), id === "pdf" ? exportName("pdf", schoolForName(rows)) : exportName("xlsx"));
       api("events", { method: "POST", body: { action: action, detail: rows.length + " dossier(s) · " + filterSummary() } }).catch(function () {});
     } catch (e) { if (e.message !== "401") alert("Export impossible : " + e.message); }
-    finally { btn.disabled = false; btn.textContent = label; }
+    finally { busy(""); }
   }
 
   // jsPDF est déjà servi pour la fiche du candidat (/vendor) ; repli sur cdnjs si le fichier manque.
