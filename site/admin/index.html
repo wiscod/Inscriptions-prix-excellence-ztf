@@ -483,7 +483,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     });
   }
   /* « Regrouper par » : groupes dans l'ordre alphabétique (les « non renseigné » à la fin), niveaux dans l'ordre
-     de la liste officielle ; dans un groupe d'école, classement par niveau puis par nom. ordered() donne la même suite, à plat, pour les exports CSV et Excel. */
+     de la liste officielle ; dans un groupe d'école, classement par niveau puis par moyenne décroissante. ordered() donne la même suite, à plat, pour les exports CSV et Excel. */
   var GROUP_BY = {
     ecole: function (d) { var n = String(d.fields.institution_name || "").trim(); return n ? n + (d.fields.school_is_new ? " (à vérifier)" : "") : ""; },
     cycle: function (d) { return CYCLE[d.fields.cycle] || ""; },
@@ -500,14 +500,12 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       by[key].rows.push(d);
     });
     var cmp = function (a, b) { return a.localeCompare(b, "fr", { sensitivity: "base", numeric: true }); };
-    var byName = function (a, b) { return cmp((a.fields.last_name || "") + " " + (a.fields.first_name || ""), (b.fields.last_name || "") + " " + (b.fields.first_name || "")); };
     var groups = keys.map(function (k) { return by[k]; }).sort(function (a, b) {
       // Les niveaux suivent l'ordre de la liste officielle (Terminale, BAC +1, BAC +2…), pas l'ordre alphabétique.
       return (a.empty - b.empty) || (mode === "niveau" ? levelRank(a.rows[0]) - levelRank(b.rows[0]) : 0) || cmp(a.name, b.name);
     });
-    // Par école : même classement que le PDF, par niveau puis par nom. Par niveau : par nom.
-    if (mode === "ecole") groups.forEach(function (g) { g.rows.sort(function (a, b) { return (levelRank(a) - levelRank(b)) || byName(a, b); }); });
-    if (mode === "niveau") groups.forEach(function (g) { g.rows.sort(byName); });
+    // Par école ou par niveau : même classement que le PDF, par niveau puis par moyenne décroissante.
+    if (mode === "ecole" || mode === "niveau") groups.forEach(function (g) { g.rows.sort(byLevelAvg); });
     return groups;
   }
   function ordered() { return [].concat.apply([], grouped(filtered()).map(function (g) { return g.rows; })); }
@@ -914,6 +912,13 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     ["Classe / niveau", 36], ["Série / domaine", 40], ["Moyenne", 15], ["État", 17]];
   // Libellé court du niveau pour le PDF : « BAC +1 » plutôt que « BAC +1 / Bachelor's 1st year ».
   function pdfLevel(d) { return value(d, "level").split(" / ")[0] || "Niveau non renseigné"; }
+  // Moyenne en nombre (« 15,4 » → 15.4) ; sans moyenne ou « non communiquée » : -1, donc en fin de niveau.
+  function avgNum(d) { var f = d.fields, v = parseFloat(String(f.average || "").replace(",", ".")); return f.average_not_provided || isNaN(v) ? -1 : v; }
+  // Ordre commun à la liste et au PDF : niveau (liste officielle), puis moyenne décroissante, puis nom.
+  function byLevelAvg(a, b) {
+    return (levelRank(a) - levelRank(b)) || (avgNum(b) - avgNum(a)) ||
+      ((a.fields.last_name || "") + " " + (a.fields.first_name || "")).localeCompare((b.fields.last_name || "") + " " + (b.fields.first_name || ""), "fr", { sensitivity: "base" });
+  }
   function levelRank(d) { for (var i = 0; i < ZL.levels.length; i++) if (ZL.levels[i][0] === d.fields.level) return i; return ZL.levels.length; }
   function schoolGroups(rows) {
     var by = {}, cmp = function (a, b) { return a.localeCompare(b, "fr", { sensitivity: "base" }); };
@@ -924,10 +929,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       if (f.school_is_new) by[key].check = true;
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return cmp(a.name, b.name); }).map(function (g) {
-      // Dans une école : par niveau, dans l'ordre de la liste officielle (6e … Terminale, BAC +1 … BAC +5, doctorat), puis par nom.
-      g.rows.sort(function (a, b) {
-        return (levelRank(a) - levelRank(b)) || cmp((a.fields.last_name || "") + " " + (a.fields.first_name || ""), (b.fields.last_name || "") + " " + (b.fields.first_name || ""));
-      });
+      // Dans une école : par niveau (6e … Terminale, BAC +1 … BAC +5, doctorat), puis par moyenne décroissante.
+      g.rows.sort(byLevelAvg);
       return g;
     });
   }
