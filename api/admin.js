@@ -251,7 +251,7 @@ export default {
       if (seg[0] === "events" && m === "POST") {
         const r = await requireUser(req, "lecteur"); if (r.error) return r.error;
         const b = await body(req);
-        if (!["export CSV"].includes(b.action)) return fail("Action inconnue.", 400);
+        if (!["export CSV", "export PDF", "export Excel"].includes(b.action)) return fail("Action inconnue.", 400);
         await logEvent(r.user, b.action, "", String(b.detail || "").slice(0, 200));
         return json({ ok: true });
       }
