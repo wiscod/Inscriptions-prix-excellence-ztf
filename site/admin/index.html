@@ -828,7 +828,14 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     return parts.length ? parts.join(" · ") : "aucun filtre";
   }
   function stateLabel(d) { return (d.status === "soumis" ? "Envoyé" : "Inachevé") + (d.edits && d.edits.length ? " (modifié)" : ""); }
-  function exportName(ext) { return "candidatures-prix-ztf-" + new Date().toISOString().slice(0, 10) + "." + ext; }
+  function exportName(ext, school) { return "candidatures-prix-ztf-" + (school ? school + "-" : "") + new Date().toISOString().slice(0, 10) + "." + ext; }
+  /* Nom de l'école pour le nom du fichier PDF : sigle pour les 5 écoles partenaires (« ENSPY »), nom complet sinon ;
+     « autres-ecoles », « ecoles-a-verifier » ou « toutes-ecoles » quand l'export couvre plusieurs écoles. */
+  function schoolForName(rows) {
+    var f = rows[0].fields, one = rows.every(function (d) { return d.fields.institution_name === f.institution_name; });
+    if (one && f.institution_name) return slug(PARTNERS[f.school_id] ? PARTNERS[f.school_id].split(" (")[0] : f.institution_name);
+    return { autres: "autres-ecoles", "new": "ecoles-a-verifier" }[$("fSchool").value] || "toutes-ecoles";
+  }
   async function runExport(id, label, action, build) {
     var btn = $(id); btn.disabled = true;
     try {
@@ -836,7 +843,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       var rows = ordered();
       if (!rows.length) { alert("Aucun dossier à exporter avec ces filtres."); return; }
       btn.textContent = "Création du fichier…";
-      triggerDownload(await build(rows), exportName(id === "pdf" ? "pdf" : "xlsx"));
+      triggerDownload(await build(rows), id === "pdf" ? exportName("pdf", schoolForName(rows)) : exportName("xlsx"));
       api("events", { method: "POST", body: { action: action, detail: rows.length + " dossier(s) · " + filterSummary() } }).catch(function () {});
     } catch (e) { if (e.message !== "401") alert("Export impossible : " + e.message); }
     finally { btn.disabled = false; btn.textContent = label; }
