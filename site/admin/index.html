@@ -863,6 +863,9 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   // Le PDF est classé par école : l'école sert de titre de groupe, elle n'a donc pas de colonne.
   var PDF_COLS = [["N°", 8], ["Reçu le", 21], ["N° de dossier", 24], ["Nom", 36], ["Prénom", 36], ["Téléphone", 27], ["Cycle", 17],
     ["Classe / niveau", 36], ["Série / domaine", 40], ["Moyenne", 15], ["État", 17]];
+  // Libellé court du niveau pour le PDF : « BAC +1 » plutôt que « BAC +1 / Bachelor's 1st year ».
+  function pdfLevel(d) { return value(d, "level").split(" / ")[0] || "Niveau non renseigné"; }
+  function levelRank(d) { for (var i = 0; i < ZL.levels.length; i++) if (ZL.levels[i][0] === d.fields.level) return i; return ZL.levels.length; }
   function schoolGroups(rows) {
     var by = {}, cmp = function (a, b) { return a.localeCompare(b, "fr", { sensitivity: "base" }); };
     rows.forEach(function (d) {
@@ -872,7 +875,10 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       if (f.school_is_new) by[key].check = true;
     });
     return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return cmp(a.name, b.name); }).map(function (g) {
-      g.rows.sort(function (a, b) { return cmp((a.fields.last_name || "") + " " + (a.fields.first_name || ""), (b.fields.last_name || "") + " " + (b.fields.first_name || "")); });
+      // Dans une école : par niveau, dans l'ordre de la liste officielle (6e … Terminale, BAC +1 … BAC +5, doctorat), puis par nom.
+      g.rows.sort(function (a, b) {
+        return (levelRank(a) - levelRank(b)) || cmp((a.fields.last_name || "") + " " + (a.fields.first_name || ""), (b.fields.last_name || "") + " " + (b.fields.first_name || ""));
+      });
       return g;
     });
   }
@@ -886,7 +892,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       doc.setTextColor(6, 16, 74); doc.setFont("times", "bold"); doc.setFontSize(15);
       doc.text(pdfText("Prix ZTF de l'excellence · Liste des candidatures"), M, 12);
       doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(93, 100, 136);
-      doc.text(pdfText(rows.length + " dossier(s) classés par école (" + groups.length + " école" + (groups.length > 1 ? "s" : "") + ") · " + filterSummary() + " · exporté le " + stamp + " par " + (me.name || me.username)), M, 17.5);
+      doc.text(pdfText(rows.length + " dossier(s) classés par école puis par niveau (" + groups.length + " école" + (groups.length > 1 ? "s" : "") + ") · " + filterSummary() + " · exporté le " + stamp + " par " + (me.name || me.username)), M, 17.5);
       y = 22;
       doc.setFillColor(6, 16, 74); doc.rect(M, y, W - 2 * M, 7, "F");
       doc.setTextColor(255, 243, 196); doc.setFont("helvetica", "bold"); doc.setFontSize(7.5);
@@ -894,32 +900,11 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       y += 7; doc.setFont("helvetica", "normal");
     }
     var groups = schoolGroups(rows);
-    // Première page : total des dossiers par école (du plus grand nombre au plus petit), puis le total général.
-    var REC_COLS = [["École", 192], ["Dossiers", 28, 1], ["Envoyés", 28, 1], ["Inachevés", 29, 1]];
-    var recRow = function (vals, i, bold) {
-      var name = doc.splitTextToSize(pdfText(vals[0]), REC_COLS[0][1] - 2.4).slice(0, 2), h = name.length * LH + 3;
-      if (y + h > H - 12) { doc.addPage(); head(REC_COLS); }
-      if (bold) { doc.setFillColor(255, 243, 196); doc.rect(M, y, W - 2 * M, h, "F"); doc.setFillColor(232, 185, 60); doc.rect(M, y, 1.4, h, "F"); }
-      else if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, h, "F"); }
-      doc.setTextColor(13, 19, 48); doc.setFont("helvetica", bold ? "bold" : "normal"); doc.setFontSize(bold ? 9 : 8.5);
-      doc.text(name, M + (bold ? 3.5 : 1.2), y + 4, { lineHeightFactor: 1.15 });
-      var x = M + REC_COLS[0][1];
-      for (var k = 1; k < 4; k++) { x += REC_COLS[k][1]; doc.text(String(vals[k]), x - 2, y + 4, { align: "right" }); }
-      y += h; doc.setDrawColor(231, 220, 188); doc.setLineWidth(0.2); doc.line(M, y, W - M, y);
-    };
-    head(REC_COLS);
-    var sentAll = 0;
-    groups.slice().sort(function (a, b) { return b.rows.length - a.rows.length || a.name.localeCompare(b.name, "fr", { sensitivity: "base" }); }).forEach(function (g, i) {
-      var sent = g.rows.filter(function (d) { return d.status === "soumis"; }).length; sentAll += sent;
-      recRow([g.name + (g.check ? " (à vérifier)" : ""), g.rows.length, sent, g.rows.length - sent], i, false);
-    });
-    recRow(["Total : " + groups.length + " école" + (groups.length > 1 ? "s" : ""), rows.length, sentAll, rows.length - sentAll], 0, true);
-    doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
-    doc.addPage(); head();
+    head();
     groups.forEach(function (g) {
       var lines = g.rows.map(function (d, i) {
         var f = d.fields;
-        var vals = [String(i + 1), fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", value(d, "level"),
+        var vals = [String(i + 1), fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", pdfLevel(d),
           value(d, "field_of_study"), value(d, "average"), stateLabel(d)];
         var cells = vals.map(function (v, k) { return doc.splitTextToSize(pdfText(v), PDF_COLS[k][1] - 2.4).slice(0, 4); });
         return { d: d, cells: cells, h: Math.max.apply(null, cells.map(function (c) { return c.length; })) * LH + 2.6 };
@@ -937,8 +922,19 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       // Pas de titre d'école seul en bas de page : il faut la place du titre et d'au moins une ligne.
       if (y + 7 + lines[0].h > H - 12) { doc.addPage(); head(); } else if (y > 30) y += 2;
       title(false);
+      // Sous-titre à chaque changement de niveau (BAC +1, BAC +2…), avec le nombre de dossiers de ce niveau.
+      var perLevel = {}; g.rows.forEach(function (d) { var k = pdfLevel(d); perLevel[k] = (perLevel[k] || 0) + 1; });
+      var level = null;
+      var sub = function (name) {
+        doc.setTextColor(168, 118, 28); doc.setFont("helvetica", "bold"); doc.setFontSize(8);
+        doc.text(pdfText(name + " · " + perLevel[name] + " dossier" + (perLevel[name] > 1 ? "s" : "")), M + 3.5, y + 4);
+        y += 5.5; doc.setDrawColor(232, 185, 60); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
+      };
       lines.forEach(function (l, i) {
-        if (y + l.h > H - 12) { doc.addPage(); head(); title(true); }
+        var lv = pdfLevel(l.d), isNew = lv !== level;
+        if (y + l.h + (isNew ? 5.5 : 0) > H - 12) { doc.addPage(); head(); title(true); if (!isNew) sub(lv); }
+        if (isNew) { level = lv; sub(lv); }
         if (l.d.status !== "soumis") { doc.setFillColor(255, 243, 214); doc.rect(M, y, W - 2 * M, l.h, "F"); }
         else if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, l.h, "F"); }
         doc.setTextColor(13, 19, 48);
