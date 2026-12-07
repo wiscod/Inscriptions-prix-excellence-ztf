@@ -5,14 +5,14 @@
  *   POST   login                     ouverture de session { username, password }
  *   GET    me                        compte connecté
  *   POST   password                  changer son mot de passe { current, next }
- *   GET    dossiers?offset&limit     liste des dossiers                       (lecteur)
- *   GET    dossiers/:id              un dossier                               (lecteur)
+ *   GET    dossiers?offset&limit     liste des dossiers (lecteur : colonnes de la liste seulement)  (lecteur)
+ *   GET    dossiers/:id              un dossier complet                       (gestionnaire)
  *   DELETE dossiers/:id              suppression définitive                   (gestionnaire)
- *   GET    files/:id/:field/:index   une pièce jointe                         (lecteur)
+ *   GET    files/:id/:field/:index   une pièce jointe                         (gestionnaire)
  *   GET    download/:id?what=complet|pieces   préparer le téléchargement d'un dossier en ZIP (gestionnaire) :
  *                                    liste des pièces (avec liens signés si R2), et la fiche si « complet »
  *   POST   download                  export groupé { ids: [...] (200 au plus), what }  (gestionnaire)
- *   POST   events                    noter une action faite dans le navigateur, ex. export CSV (lecteur)
+ *   POST   events                    noter une action faite dans le navigateur, ex. export CSV (gestionnaire)
  *   GET    accounts                  liste des comptes                        (administrateur)
  *   POST   accounts                  créer un compte                          (administrateur, ou premier accès)
  *   POST   accounts/:username        { action: reset | disable | enable | role, role }   (administrateur)
@@ -40,6 +40,16 @@ import { blockedResponse, strike } from "../lib/guard.js";
 import { linkTo, scan, unlink } from "../lib/doublons.js";
 
 const strip = ({ uploadTokenHash, lookupHash, finalTokenHash, codeSealed, pendingEdit, aliasHashes, ...rest }) => rest;
+/* Lecteur : la liste seulement. Uniquement les champs des colonnes affichées et des filtres ; pas d'e-mail, de date de
+   naissance, d'adresse, de noms de pièces ni d'historique (le nombre de pièces et de modifications suffit à la liste). */
+const LIST_FIELDS = ["first_name", "last_name", "phone", "phone_code", "cycle", "level", "field_of_study", "field_of_study_other",
+  "institution_name", "school_id", "school_is_new", "average", "average_not_provided"];
+const listOnly = (d) => ({
+  id: d.id, status: d.status, createdAt: d.createdAt, submittedAt: d.submittedAt, updatedAt: d.updatedAt,
+  supersededBy: d.supersededBy, replaces: d.replaces,
+  edits: (d.edits || []).map(() => ({})), files: (d.files || []).map(() => ({})),
+  fields: Object.fromEntries(LIST_FIELDS.filter((k) => k in (d.fields || {})).map((k) => [k, d.fields[k]])),
+});
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const logBlock = (key, reason) => logEvent(null, "adresse IP bloquée", key, reason);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
@@ -120,7 +130,8 @@ export default {
           const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
           const limit = Math.min(200, Math.max(1, Number(url.searchParams.get("limit")) || 100));
           const paths = (await listAll("candidatures/")).map((b) => b.pathname).sort().reverse();
-          const items = (await Promise.all(paths.slice(offset, offset + limit).map((p) => readJSON(p)))).filter(Boolean).map(strip);
+          const items = (await Promise.all(paths.slice(offset, offset + limit).map((p) => readJSON(p)))).filter(Boolean)
+            .map(r.user.role === "lecteur" ? listOnly : strip);
           // Première page = ouverture ou rechargement de la liste (les pages suivantes ne sont pas notées).
           if (offset === 0) await logEvent(r.user, "liste consultée", "", `${paths.length} dossier(s)`);
           return json({ total: paths.length, offset, limit, items });
@@ -142,7 +153,7 @@ export default {
           return json({ deleted: id, chunks: chunks.length });
         }
         if (m !== "GET") return fail("Méthode non autorisée.", 405);
-        const r = await requireUser(req, "lecteur"); if (r.error) return r.error;
+        const r = await requireUser(req, "gestionnaire"); if (r.error) return r.error;
         const d = await readJSON(recordPath(id));
         if (!d) return fail("Dossier introuvable (supprimé ou inexistant).", 410);
         await logEvent(r.user, "dossier consulté", id, `${d.fields.first_name} ${d.fields.last_name}`);
@@ -150,7 +161,7 @@ export default {
       }
 
       if (seg[0] === "files" && m === "GET") {
-        const r = await requireUser(req, "lecteur"); if (r.error) return r.error;
+        const r = await requireUser(req, "gestionnaire"); if (r.error) return r.error;
         const [, id, field] = seg, index = Number(seg[3]);
         if (!ID_RE.test(id || "")) return fail("Numéro de dossier invalide.", 400);
         const d = await readJSON(recordPath(id));
@@ -251,7 +262,7 @@ export default {
       }
 
       if (seg[0] === "events" && m === "POST") {
-        const r = await requireUser(req, "lecteur"); if (r.error) return r.error;
+        const r = await requireUser(req, "gestionnaire"); if (r.error) return r.error;
         const b = await body(req);
         if (!["export CSV", "export PDF", "export Excel"].includes(b.action)) return fail("Action inconnue.", 400);
         await logEvent(r.user, b.action, "", String(b.detail || "").slice(0, 200));

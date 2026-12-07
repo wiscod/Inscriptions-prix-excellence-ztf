@@ -71,6 +71,7 @@ table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #f1ead4;vertical-align:top}
 th{background:#fdf7e6;font-size:.76rem;text-transform:uppercase;letter-spacing:.04em;color:var(--gold-d);position:sticky;top:0;border-bottom:1px solid var(--line)}
 #rows tr{cursor:pointer}#rows tr:hover{background:#fffaf0}
+#rows.listonly tr{cursor:default}#rows.listonly tr:hover{background:none}
 .tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:.75rem;font-weight:600;background:#f1ead4}
 .tag.ok{background:#e6f4ea;color:var(--ok)}.tag.edited{background:#e8eefc;color:#1d3a8a}
 .edits{display:grid;gap:8px}.edits li{list-style:none;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.edits ul{margin:0;padding:0}.edits b{display:block;margin-bottom:2px}.edits span{display:block;font-size:.85rem;color:var(--muted,#666)}.tag.off{background:#f3f3f3;color:#888}
@@ -319,7 +320,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       <form class="form-inline" id="newAcc">
         <input id="nUser" placeholder="Identifiant, ex. a.ngono" autocapitalize="none" spellcheck="false" required>
         <input id="nName" placeholder="Nom et prénom" required>
-        <select id="nRole"><option value="lecteur">Lecteur : consulte les dossiers et les pièces</option><option value="gestionnaire">Gestionnaire : télécharge en ZIP, exporte en PDF/Excel, peut supprimer</option><option value="administrateur">Administrateur : gère aussi les comptes</option></select>
+        <select id="nRole"><option value="lecteur">Lecteur : voit seulement la liste des dossiers</option><option value="gestionnaire">Gestionnaire : ouvre les dossiers et les pièces, télécharge en ZIP, exporte en PDF/Excel, peut supprimer</option><option value="administrateur">Administrateur : gère aussi les comptes</option></select>
         <button class="btn primary">Créer</button>
       </form>
       <p class="err" id="accErr"></p>
@@ -377,8 +378,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   var $ = function (id) { return document.getElementById(id); };
   var RANK = { lecteur: 0, gestionnaire: 1, administrateur: 2 };
   var ROLE = { lecteur: "Lecteur", gestionnaire: "Gestionnaire", administrateur: "Administrateur" };
-  var ROLE_DESC = { lecteur: "Vous pourrez consulter les dossiers de candidature et leurs pièces jointes.",
-    gestionnaire: "Vous pourrez consulter les dossiers, les télécharger en ZIP, exporter la liste en PDF ou Excel et supprimer un dossier.",
+  var ROLE_DESC = { lecteur: "Vous pourrez consulter la liste des dossiers de candidature (sans ouvrir les dossiers ni exporter).",
+    gestionnaire: "Vous pourrez ouvrir les dossiers et leurs pièces jointes, les télécharger en ZIP, exporter la liste en PDF ou Excel et supprimer un dossier.",
     administrateur: "Vous pourrez tout faire, y compris gérer les comptes et les invitations." };
 
   var LABELS = [
@@ -457,7 +458,9 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     if (user.bootstrap) { screen("boot"); return; }
     if (user.mustChange) { $("pwWhy").textContent = "Votre mot de passe est provisoire : choisissez-en un nouveau."; $("pwCancel").hidden = true; screen("pwForm"); return; }
     document.querySelectorAll("[data-admin]").forEach(function (b) { b.hidden = !can("administrateur"); });
-    ["batch", "pdf", "xlsx", "dupBtn"].forEach(function (id) { $(id).hidden = !can("gestionnaire"); });
+    ["expBtn", "batch", "pdf", "xlsx", "csv", "dupBtn"].forEach(function (id) { $(id).hidden = !can("gestionnaire"); });
+    // Lecteur : la liste seulement, sans ouvrir les dossiers.
+    $("rows").classList.toggle("listonly", !can("gestionnaire"));
     screen("app"); tab("tDossiers"); load(true);
   }
   function logout(msg) {
@@ -596,6 +599,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       foot.appendChild(el("span", "", "N° " + (i + 1) + " · " + d.id));
       foot.appendChild(el("span", "", (d.status === "soumis" ? "Reçu le " : "Commencé le ") + fmt(d.submittedAt || d.createdAt)));
       m.appendChild(foot); tr.appendChild(m);
+      if (!can("gestionnaire")) { tb.appendChild(tr); return; }
       tr.tabIndex = 0;
       tr.addEventListener("click", function () { openDossier(d.id); });
       tr.addEventListener("keydown", function (e) { if (e.key === "Enter") openDossier(d.id); });

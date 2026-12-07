@@ -87,8 +87,8 @@ Chaque personne a son propre compte. Trois rôles :
 
 | Rôle | Peut |
 |---|---|
-| Lecteur | consulter les dossiers, ouvrir les pièces jointes, exporter en CSV |
-| Gestionnaire | en plus, télécharger des dossiers en ZIP (un par un ou en export groupé), supprimer un dossier |
+| Lecteur | voir la liste des dossiers seulement (colonnes de la liste, sans e-mail ni date de naissance) : ni dossier complet, ni pièces jointes, ni export |
+| Gestionnaire | en plus, ouvrir les dossiers et les pièces jointes, exporter (CSV, PDF, Excel), télécharger des dossiers en ZIP (un par un ou en export groupé), supprimer un dossier |
 | Administrateur | en plus, créer et désactiver des comptes, changer les rôles, réinitialiser un mot de passe, lire le journal |
 
 - **Premier accès** : tant qu'aucun compte n'existe, se connecter avec l'identifiant `admin` et le mot de passe `ADMIN_PASSWORD`. L'écran qui s'ouvre sert uniquement à créer le premier compte administrateur, avec son propre mot de passe. Dès qu'un compte existe, ce premier accès est refusé.
