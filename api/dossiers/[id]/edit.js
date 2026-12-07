@@ -20,6 +20,7 @@ import { logEvent } from "../../../lib/auth.js";
 import { sendEditNotice } from "../../../lib/email.js";
 import { blockedResponse, strike } from "../../../lib/guard.js";
 import { validateFields } from "../../../lib/validate.js";
+import { indexPerson, resolveCurrent } from "../../../lib/doublons.js";
 import {
   CHUNK_BYTES, ID_RE, MAX_FILES_PER_FIELD, MIME, USE_R2, checkFile, checkFileCounts, codeHash, deletePaths, editPath, fail, filePath, json,
   missingParts, newToken, normalizeCode, orphanPaths, readJSON, recordPath, safeEqual, segments, signedUrl, tokenHash, writeJSON,
@@ -39,9 +40,12 @@ export default {
 
     // Même réponse, après la même attente, que le numéro de dossier ou l'identifiant soit faux : rien à deviner.
     // Chaque échec compte comme un identifiant inconnu « Déjà inscrit ? » pour le blocage des IP frauduleuses (lib/guard.js).
-    const d = ID_RE.test(id || "") ? await readJSON(recordPath(id)) : null;
+    // Un ancien dossier relié (doublon) mène au dossier de référence ; l'identifiant d'un ancien dossier y est accepté.
+    const found = ID_RE.test(id || "") ? await readJSON(recordPath(id)) : null;
+    const d = found && (await resolveCurrent(found));
     const code = normalizeCode(body.code);
-    if (!d || d.status !== "soumis" || !d.lookupHash || code.length !== 10 || !safeEqual(codeHash(code), d.lookupHash)) {
+    const okCode = d && code.length === 10 && [d.lookupHash, ...(d.aliasHashes || [])].filter(Boolean).some((h) => safeEqual(codeHash(code), h));
+    if (!d || d.status !== "soumis" || !d.lookupHash || !okCode) {
       await wait(700);
       return (await strike(req, "lookup", (key, reason) => logEvent(null, "adresse IP bloquée", key, reason)))
         || fail("Identifiant ou numéro de dossier incorrect.", 404);
@@ -107,6 +111,7 @@ async function finish(req, d) {
   entry.email = await sendEditNotice(d, previousEmail);
   d.edits = [...(d.edits || []).slice(-49), entry];
   await writeJSON(recordPath(d.id), d);
+  try { await indexPerson(d); } catch (e) { console.error("Index des personnes :", e); }
 
   // Pièces retirées, et restes d'éventuelles modifications abandonnées.
   await deletePaths([...(await orphanPaths(d.id, d.files)), editPath(d.id)]);

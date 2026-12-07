@@ -114,6 +114,13 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 .exp-item .ico{width:26px;height:26px;flex:none}
 .exp-item b{display:block;font-size:.92rem;color:var(--navy)}.exp-item small{display:block;color:var(--muted);font-size:.78rem;line-height:1.3}
 .tag.wait{background:#fff6e2;color:#8a5a00;box-shadow:inset 0 0 0 1px #e3bd6b}
+.tag.old{background:#f3f3f3;color:#666;box-shadow:inset 0 0 0 1px #d6d6d6}.tag.dup{background:#f4ecfb;color:#5b2a86}
+#rows tr.old td{color:#888}
+.dups{display:grid;gap:12px;margin:10px 0}.dup-g{border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.dup-g>label{display:flex;gap:8px;align-items:center;font-weight:700;margin-bottom:6px}
+.dup-g ul{margin:0;padding:0;display:grid;gap:4px}.dup-g li{list-style:none;font-size:.88rem;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.dup-g li b{min-width:9.5em}.dup-g li small{color:var(--muted,#666)}
+.links{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
 #rows tr.draft td{background:#fffbf1;color:#4b5175}
 #rows tr.draft td:first-child{border-left:3px dashed #ddb257}
 #rows tr.draft:hover td{background:#fff5dd}
@@ -143,7 +150,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   .bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .bar input{min-width:0;grid-column:1/-1}
   .bar select{min-width:0;width:100%}
-  #fSchool,#fGroup{grid-column:1/-1}
+  #fSchool,#fGroup,#dupBtn{grid-column:1/-1}
   #rows tr.grp{background:none;border:0;border-radius:0;margin:18px 0 8px}
   #rows tr.grp:first-child{margin-top:4px}
   #rows tr.grp td{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-radius:10px;padding:9px 12px}
@@ -282,7 +289,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   <section id="tDossiers">
     <div class="bar">
       <input id="q" type="search" placeholder="Rechercher : nom, numéro, école, ville, téléphone…">
-      <select id="fStatus" aria-label="État du dossier"><option value="">Tous les états</option><option value="soumis">Dossiers envoyés</option><option value="en_cours">Envois inachevés</option></select>
+      <select id="fStatus" aria-label="État du dossier"><option value="">Tous les états</option><option value="soumis">Dossiers envoyés</option><option value="en_cours">Envois inachevés</option><option value="anciens">Anciens dossiers (doublons)</option></select>
       <select id="fCycle" aria-label="Cycle"><option value="">Secondaire et supérieur</option><option value="secondary">Secondaire</option><option value="higher">Supérieur</option></select>
       <select id="fSchool" aria-label="École"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles de la liste</option><option value="new">Écoles à vérifier (hors liste)</option></select>
       <select id="fGroup" aria-label="Regrouper par"><option value="ecole">Regrouper par école</option><option value="cycle">Regrouper par cycle</option><option value="niveau">Regrouper par classe / niveau</option><option value="etat">Regrouper par état</option><option value="">Sans regroupement</option></select>
@@ -296,6 +303,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
         <button type="button" role="menuitem" class="exp-item" id="batch" hidden><svg class="ico" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--gold-d)"><path d="M4.75 8.5h14.5V19a1.25 1.25 0 0 1-1.25 1.25H6A1.25 1.25 0 0 1 4.75 19Z M3.75 4.75h16.5v3.75H3.75Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 12h4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span><b>Dossiers complets (ZIP)</b><small>Fiches et pièces jointes à télécharger</small></span></button>
         </div>
       </div>
+      <button type="button" class="btn" id="dupBtn" hidden title="Dossiers envoyés plusieurs fois par la même personne">Doublons</button>
       <span class="count" id="count"></span>
     </div>
     <div class="tablewrap" id="dosWrap"><table>
@@ -351,6 +359,12 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   <p><label><input type="radio" name="bWhat" value="complet" checked> Dossiers complets : une fiche et les pièces jointes par candidat</label><br>
   <label><input type="radio" name="bWhat" value="pieces"> Pièces jointes seulement</label></p>
   <div class="acts"><button class="btn primary" id="bGo">Créer le ZIP</button><span class="dl-msg" id="bMsg"></span></div>
+</div></dialog>
+<dialog id="dupDlg"><div class="dlg-h"><h2>Doublons : même candidat, plusieurs dossiers</h2><button class="btn" id="dupClose">Fermer</button></div><div class="dlg-b">
+  <p class="note">Même nom et prénom, et même téléphone, e-mail ou date de naissance. Le dossier envoyé le plus récemment reste le dossier de référence : c'est lui qui apparaît dans la liste et dans les exports. Les anciens dossiers ne sont pas effacés ; on les retrouve avec le filtre « Anciens dossiers (doublons) », et l'ancien identifiant du candidat mène à son dossier le plus récent. Un lien se défait depuis la fiche de l'ancien dossier.</p>
+  <p id="dupMsg">Recherche…</p>
+  <div class="dups" id="dupList"></div>
+  <div class="acts"><button class="btn primary" id="dupGo" hidden>Relier les groupes cochés</button><span class="dl-msg" id="dupRes"></span></div>
 </div></dialog>
 <dialog id="dlg"><div class="dlg-h"><h2 id="dlgTitle"></h2><button class="btn" id="dlgClose">Fermer</button></div><div class="dlg-b" id="dlgBody"></div></dialog>
 
@@ -443,7 +457,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     if (user.bootstrap) { screen("boot"); return; }
     if (user.mustChange) { $("pwWhy").textContent = "Votre mot de passe est provisoire : choisissez-en un nouveau."; $("pwCancel").hidden = true; screen("pwForm"); return; }
     document.querySelectorAll("[data-admin]").forEach(function (b) { b.hidden = !can("administrateur"); });
-    ["batch", "pdf", "xlsx"].forEach(function (id) { $(id).hidden = !can("gestionnaire"); });
+    ["batch", "pdf", "xlsx", "dupBtn"].forEach(function (id) { $(id).hidden = !can("gestionnaire"); });
     screen("app"); tab("tDossiers"); load(true);
   }
   function logout(msg) {
@@ -471,10 +485,27 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     if (v === true) return "Oui"; if (v === false) return "";
     return v == null ? "" : String(v);
   }
+  /* Mêmes empreintes que lib/doublons.js : nom et prénom (sans accents, casse ni ordre) + téléphone, e-mail ou date de naissance. */
+  function norm(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  function personKeys(d) {
+    var f = d.fields || {}, n = norm((f.last_name || "") + " " + (f.first_name || "")).split(/[^a-z0-9]+/).filter(Boolean).sort().join(" ");
+    if (!n) return [];
+    var code = String(f.phone_code || "").replace(/\D/g, ""), ph = String(f.phone || "").replace(/\D/g, "");
+    if (code && ph.indexOf(code) === 0 && ph.length > 9) ph = ph.slice(code.length);
+    return [ph.length >= 6 ? "tel:" + code + "-" + ph : "", f.email ? "mail:" + norm(f.email).trim() : "", f.birth_date ? "naiss:" + f.birth_date : ""]
+      .filter(Boolean).map(function (k) { return n + "|" + k; });
+  }
   function filtered() {
     var q = $("q").value.trim().toLowerCase(), st = $("fStatus").value, cy = $("fCycle").value, sc = $("fSchool").value;
+    // Envoi inachevé d'un candidat qui a aussi un dossier envoyé (même nom, et même téléphone, e-mail ou date de naissance) :
+    // compté comme ancien dossier lui aussi (il est de toute façon effacé au bout de 48 heures).
+    var sentKeys = {};
+    items.forEach(function (d) { if (d.status === "soumis") personKeys(d).forEach(function (k) { sentKeys[k] = d.id; }); });
+    var draftDup = function (d) { return d.status !== "soumis" && personKeys(d).some(function (k) { return sentKeys[k]; }); };
     return items.filter(function (d) {
-      if (st && d.status !== st) return false;
+      // Anciens dossiers d'un candidat qui en a envoyé un plus récent : cachés, sauf avec le filtre « Anciens dossiers ».
+      if ((st === "anciens") !== !!(d.supersededBy || draftDup(d))) return false;
+      if (st && st !== "anciens" && d.status !== st) return false;
       if (cy && d.fields.cycle !== cy) return false;
       if (sc === "new" && !d.fields.school_is_new) return false;
       if (sc === "autres" && (d.fields.school_is_new || PARTNERS[d.fields.school_id])) return false;
@@ -519,6 +550,15 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     function tags(d) {
       var box = document.createDocumentFragment(), sent = d.status === "soumis";
       box.appendChild(el("span", "tag " + (sent ? "ok" : "wait"), sent ? "Envoyé" : "Inachevé"));
+      if (d.supersededBy) {
+        var o = el("span", "tag old", "Ancien dossier"); o.title = "Remplacé par le dossier " + d.supersededBy + ", envoyé plus tard par le même candidat";
+        box.appendChild(document.createTextNode(" ")); box.appendChild(o);
+      }
+      if (d.replaces && d.replaces.length) {
+        var r = el("span", "tag dup", d.replaces.length > 1 ? d.replaces.length + " anciens" : "1 ancien");
+        r.title = "Ce candidat avait déjà envoyé : " + d.replaces.join(", ");
+        box.appendChild(document.createTextNode(" ")); box.appendChild(r);
+      }
       if (d.edits && d.edits.length) {
         var m = el("span", "tag edited", "Modifié");
         m.title = "Modifié par le candidat le " + fmt(d.updatedAt) + (d.edits.length > 1 ? " (" + d.edits.length + " fois)" : "");
@@ -535,6 +575,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       }
       var tr = document.createElement("tr"), f = d.fields, school = (f.institution_name || "") + (f.school_is_new ? " (à vérifier)" : "");
       if (d.status !== "soumis") { tr.className = "draft"; drafts++; }
+      if (d.supersededBy) tr.className = "old";
       [String(i + 1), fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", value(d, "level"), value(d, "field_of_study"), school, value(d, "average"), String(d.files.length)]
         .forEach(function (v) { var td = document.createElement("td"); td.textContent = v || ""; tr.appendChild(td); });
       var td = document.createElement("td"); td.appendChild(tags(d)); tr.appendChild(td);
@@ -560,7 +601,9 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       tr.addEventListener("keydown", function (e) { if (e.key === "Enter") openDossier(d.id); });
       tb.appendChild(tr);
     });
-    $("count").textContent = list.length + " affiché(s)" + (groups.length > 1 || groups[0].name ? " en " + groups.length + " groupe(s)" : "") + (drafts ? ", dont " + drafts + " inachevé(s)" : "") + " · " + items.length + " chargé(s) sur " + total;
+    var hiddenOld = 0;
+    if ($("fStatus").value !== "anciens") { var keep = $("fStatus").value; $("fStatus").value = "anciens"; hiddenOld = filtered().length; $("fStatus").value = keep; }
+    $("count").textContent = list.length + " affiché(s)" + (groups.length > 1 || groups[0].name ? " en " + groups.length + " groupe(s)" : "") + (drafts ? ", dont " + drafts + " inachevé(s)" : "") + (hiddenOld ? " · " + hiddenOld + " ancien(s) dossier(s) caché(s)" : "") + " · " + items.length + " chargé(s) sur " + total;
     $("more").hidden = items.length >= total;
   }
   async function load(reset) {
@@ -610,6 +653,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       ["Accusé de réception", d.email ? ({ envoye: "envoyé", echec: "échec : " + (d.email.detail || ""), non_configure: "non envoyé (service d'e-mail non configuré)", sans_email: "non envoyé (pas d'e-mail)" })[d.email.status] : ""]]
       .forEach(function (p) { add(meta, p[0], p[1]); });
     body.appendChild(meta);
+    var dup = dupBox(d); if (dup) body.appendChild(dup);
     if (can("gestionnaire")) body.appendChild(downloadBar(d));
     LABELS.forEach(function (g) {
       var h = document.createElement("h3"); h.textContent = g[0]; body.appendChild(h);
@@ -660,6 +704,84 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     }
     $("dlg").showModal();
   }
+  /* ---------- Doublons (même candidat, plusieurs dossiers : voir lib/doublons.js) ---------- */
+  function goTo(id) { return function () { $("dlg").close(); openDossier(id); }; }
+  function linkBtn(id) { var b = document.createElement("button"); b.type = "button"; b.className = "btn small"; b.textContent = id; b.addEventListener("click", goTo(id)); return b; }
+  function patchItem(id, fn) { items.forEach(function (x) { if (x.id === id) fn(x); }); }
+  function dupBox(d) {
+    if (!d.supersededBy && !(d.replaces && d.replaces.length)) return null;
+    var wrap = document.createElement("div"), h = document.createElement("h3"), p = document.createElement("p"), links = document.createElement("div");
+    links.className = "links";
+    if (d.supersededBy) {
+      h.textContent = "Ancien dossier";
+      p.textContent = "Le même candidat a envoyé un dossier plus récent, qui le remplace" + (d.supersededAt ? " (relié le " + fmt(d.supersededAt) + ")" : "") + ". Son identifiant mène désormais à ce dossier :";
+      links.appendChild(linkBtn(d.supersededBy));
+      if (can("gestionnaire")) {
+        var un = document.createElement("button"); un.type = "button"; un.className = "btn small"; un.textContent = "Ce n'est pas un doublon : délier";
+        un.addEventListener("click", async function () {
+          if (!confirm("Délier ce dossier ? Il réapparaîtra dans la liste comme un dossier à part, et son identifiant ne mènera plus qu'à lui.")) return;
+          un.disabled = true;
+          try {
+            await api("doublons/delier", { method: "POST", body: { id: d.id } });
+            var ref = d.supersededBy;
+            patchItem(d.id, function (x) { delete x.supersededBy; delete x.supersededAt; });
+            patchItem(ref, function (x) { x.replaces = (x.replaces || []).filter(function (y) { return y !== d.id; }); });
+            $("dlg").close(); render();
+          } catch (e) { un.disabled = false; if (e.message !== "401") alert("Impossible de délier : " + e.message); }
+        });
+        links.appendChild(un);
+      }
+    } else {
+      h.textContent = "Anciens dossiers du même candidat (" + d.replaces.length + ")";
+      p.textContent = "Ce dossier est le plus récent : il sert de référence. Les anciens identifiants du candidat y mènent.";
+      d.replaces.forEach(function (id) { links.appendChild(linkBtn(id)); });
+    }
+    wrap.appendChild(h); wrap.appendChild(p); wrap.appendChild(links);
+    return wrap;
+  }
+  var dupGroups = [];
+  function dupLine(x, ref) {
+    var li = document.createElement("li"), f = x.fields, b = document.createElement("b"), s = document.createElement("span"), m = document.createElement("small");
+    b.textContent = x.id; li.appendChild(b);
+    s.textContent = [f.last_name, f.first_name].join(" ") + " · " + (f.phone ? f.phone_code + " " + f.phone : "") + (f.email ? " · " + f.email : "");
+    m.textContent = (ref ? "Gardé (le plus récent) · " : x.linked ? "Déjà relié · " : "Ancien · ") + "envoyé le " + fmt(x.submittedAt) + " · " + (f.institution_name || "") + " · " + x.files + " pièce(s)";
+    li.appendChild(s); li.appendChild(m);
+    li.addEventListener("click", function () { $("dupDlg").close(); openDossier(x.id); }); li.style.cursor = "pointer";
+    return li;
+  }
+  async function openDups() {
+    $("dupList").innerHTML = ""; $("dupMsg").textContent = "Recherche dans tous les dossiers envoyés…"; $("dupGo").hidden = true; $("dupRes").textContent = "";
+    $("dupDlg").showModal();
+    try {
+      var r = await api("doublons"); dupGroups = r.groups;
+      $("dupMsg").textContent = r.groups.length
+        ? r.groups.length + " candidat(s) avec plusieurs dossiers à relier, sur " + r.scanned + " dossiers envoyés. Vérifiez puis décochez ce qui n'est pas un doublon."
+        : "Aucun doublon à relier parmi les " + r.scanned + " dossiers envoyés.";
+      r.groups.forEach(function (g, i) {
+        var box = document.createElement("div"); box.className = "dup-g";
+        var lab = document.createElement("label"), cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = true; cb.dataset.i = i;
+        lab.appendChild(cb); lab.appendChild(document.createTextNode(g.reference.fields.last_name + " " + g.reference.fields.first_name + " · " + (g.others.length + 1) + " dossiers"));
+        var ul = document.createElement("ul"); ul.appendChild(dupLine(g.reference, true));
+        g.others.forEach(function (x) { ul.appendChild(dupLine(x, false)); });
+        box.appendChild(lab); box.appendChild(ul); $("dupList").appendChild(box);
+      });
+      $("dupGo").hidden = !r.groups.length;
+    } catch (e) { $("dupMsg").textContent = e.message === "401" ? "" : "Recherche impossible : " + e.message; }
+  }
+  async function linkDups() {
+    var chosen = Array.prototype.filter.call(document.querySelectorAll("#dupList input[type=checkbox]"), function (c) { return c.checked; })
+      .map(function (c) { var g = dupGroups[+c.dataset.i]; return { reference: g.reference.id, ids: g.pending }; });
+    if (!chosen.length) { $("dupRes").textContent = "Aucun groupe coché."; return; }
+    $("dupGo").disabled = true; $("dupRes").textContent = "Enregistrement…";
+    try {
+      var r = await api("doublons", { method: "POST", body: { groups: chosen } });
+      $("dupRes").textContent = r.linked + " ancien(s) dossier(s) relié(s).";
+      $("dupGo").hidden = true;
+      load(true);
+    } catch (e) { $("dupRes").textContent = e.message === "401" ? "" : "Échec : " + e.message; }
+    finally { $("dupGo").disabled = false; }
+  }
+
   /* ---------- Téléchargement d'un dossier (ZIP assemblé dans le navigateur) ---------- */
   function downloadBar(d) {
     var bar = document.createElement("div"); bar.className = "dl-bar";
@@ -1244,6 +1366,9 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   $("jReload").addEventListener("click", loadJournal);
   document.querySelectorAll("[data-tab]").forEach(function (b) { b.addEventListener("click", function () { tab(b.dataset.tab); }); });
   $("dlgClose").addEventListener("click", function () { $("dlg").close(); });
+  $("dupBtn").addEventListener("click", openDups);
+  $("dupGo").addEventListener("click", linkDups);
+  $("dupClose").addEventListener("click", function () { $("dupDlg").close(); });
 
   // Reprise d'une session ouverte dans cet onglet
   var invited = inviteFromHash();

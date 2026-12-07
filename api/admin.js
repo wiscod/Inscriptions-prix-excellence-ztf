@@ -20,6 +20,9 @@
  *   POST   invitations               créer un lien d'invitation { role, note }, 10 comptes au plus (administrateur)
  *   DELETE invitations/:id            annuler un lien d'invitation             (administrateur)
  *   POST   invite                    { token } : vérifier un lien ; { token, username, name, password } : créer son compte
+ *   GET    doublons                  dossiers envoyés par une même personne, pas encore reliés   (gestionnaire)
+ *   POST   doublons                  { groups: [{ reference, ids }] } : relier les anciens dossiers à la référence (gestionnaire)
+ *   POST   doublons/delier           { id } : défaire le lien d'un ancien dossier                 (gestionnaire)
  *   GET    journal                   dernières actions                        (administrateur)
  *   POST   migrate                   recopie Vercel Blob → Cloudflare R2, par lots (en-tête x-migrate-secret = ADMIN_PASSWORD)
  */
@@ -34,8 +37,9 @@ import {
 } from "../lib/auth.js";
 import { ConfigError } from "../lib/auth.js";
 import { blockedResponse, strike } from "../lib/guard.js";
+import { linkTo, scan, unlink } from "../lib/doublons.js";
 
-const strip = ({ uploadTokenHash, lookupHash, finalTokenHash, codeSealed, pendingEdit, ...rest }) => rest;
+const strip = ({ uploadTokenHash, lookupHash, finalTokenHash, codeSealed, pendingEdit, aliasHashes, ...rest }) => rest;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const logBlock = (key, reason) => logEvent(null, "adresse IP bloquée", key, reason);
 async function body(req) { try { return await req.json(); } catch { return {}; } }
@@ -124,6 +128,12 @@ export default {
           const r = await requireUser(req, "gestionnaire"); if (r.error) return r.error;
           const d = await readJSON(recordPath(id));
           if (!d) return fail("Dossier introuvable (supprimé ou inexistant).", 410);
+          // Doublons : un ancien dossier supprimé est retiré de sa référence ; une référence supprimée rend ses anciens dossiers visibles.
+          if (d.supersededBy) await unlink({ ...d });
+          for (const oid of d.replaces || []) {
+            const o = await readJSON(recordPath(oid));
+            if (o && o.supersededBy === id) { delete o.supersededBy; delete o.supersededAt; delete o.supersededByUser; await writeJSON(recordPath(oid), o); }
+          }
           const chunks = (await listAll(`fichiers/${id}/`)).map((b) => b.pathname);
           await deletePaths([...chunks, pendingPath(id), editPath(id), ...(d.lookupHash ? [lookupPath(d.lookupHash)] : []), recordPath(id)]);
           await logEvent(r.user, "dossier supprimé", id, `${d.fields.first_name} ${d.fields.last_name}`);
@@ -201,6 +211,41 @@ export default {
         await logEvent(r.user, "export groupé", "",
           `${plural(items.length, "dossier")} · ${what === "pieces" ? "pièces jointes seules" : "dossiers complets"} (${plural(pieces, "pièce")}) : ${items.map((it) => it.dossier.id).join(", ")}`.slice(0, 4000));
         return json({ what, items, missing: ids.length - items.length });
+      }
+
+      /* ---------- Doublons (lib/doublons.js) ---------- */
+      if (seg[0] === "doublons") {
+        const r = await requireUser(req, "gestionnaire"); if (r.error) return r.error;
+        if (!seg[1] && m === "GET") return json(await scan());
+        if (seg[1] === "delier" && m === "POST") {
+          const b = await body(req), id = String(b.id || "");
+          if (!ID_RE.test(id)) return fail("Numéro de dossier invalide.", 400);
+          const o = await readJSON(recordPath(id));
+          if (!o) return fail("Dossier introuvable (supprimé ou inexistant).", 410);
+          if (!o.supersededBy) return fail("Ce dossier n'est relié à aucun autre.", 409);
+          const ref = o.supersededBy;
+          await unlink(o);
+          await logEvent(r.user, "doublon délié", id, `${o.fields.first_name} ${o.fields.last_name} · n'est plus rattaché à ${ref}`);
+          return json({ id, reference: ref });
+        }
+        if (!seg[1] && m === "POST") {
+          const b = await body(req), groups = Array.isArray(b.groups) ? b.groups.slice(0, 500) : [];
+          if (!groups.length) return fail("Aucun groupe choisi.", 400);
+          let linked = 0;
+          for (const g of groups) {
+            const refId = String(g.reference || ""), ids = [...new Set((Array.isArray(g.ids) ? g.ids : []).map(String))].filter((x) => x !== refId);
+            if (!ID_RE.test(refId) || !ids.length || ids.length > 50 || !ids.every((x) => ID_RE.test(x))) return fail("Groupe de doublons invalide.", 400);
+            const ref = await readJSON(recordPath(refId));
+            if (!ref || ref.status !== "soumis") continue;
+            const olds = (await Promise.all(ids.map((x) => readJSON(recordPath(x))))).filter((o) => o && o.status === "soumis");
+            const done = await linkTo(ref, olds, r.user.username);
+            if (!done.length) continue;
+            linked += done.length;
+            await logEvent(r.user, "doublons reliés", refId, `${ref.fields.first_name} ${ref.fields.last_name} · remplace ${done.join(", ")}`.slice(0, 1000));
+          }
+          return json({ linked });
+        }
+        return fail("Méthode non autorisée.", 405);
       }
 
       if (seg[0] === "events" && m === "POST") {

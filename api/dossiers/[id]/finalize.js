@@ -1,9 +1,11 @@
 /*
  * POST /api/dossiers/:id/finalize : vérifie que tous les fichiers sont arrivés (en entier et à la taille annoncée),
  * passe le dossier à l'état « soumis », crée l'identifiant remis au candidat (« Déjà inscrit ? »)
- * et envoie l'accusé de réception si le candidat a donné un e-mail.
+ * envoie l'accusé de réception si le candidat a donné un e-mail, et relie les dossiers précédents de la même personne
+ * à ce nouveau dossier (lib/doublons.js).
  */
 import { sendConfirmation } from "../../../lib/email.js";
+import { linkOnSubmit } from "../../../lib/doublons.js";
 import {
   ID_RE, codeHash, deletePaths, fail, json, lookupPath, missingParts, newCode, openCode, pendingPath, readJSON, recordPath, sealCode, segments,
   tokenHash, writeJSON,
@@ -39,6 +41,8 @@ export default {
     dossier.email = await sendConfirmation(dossier, code);
     await writeJSON(recordPath(id), dossier);
     await deletePaths([pendingPath(id)]);
+    // Même personne déjà inscrite : ce dossier devient la référence, les précédents lui sont reliés (rien n'est effacé).
+    try { await linkOnSubmit(dossier); } catch (e) { console.error("Doublons :", e); }
     return json({ id, code });
   },
 };
