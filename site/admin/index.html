@@ -923,11 +923,11 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
         var cells = vals.map(function (v, k) { return doc.splitTextToSize(pdfText(v), PDF_COLS[k][1] - 2.4).slice(0, 4); });
         return { d: d, cells: cells, h: Math.max.apply(null, cells.map(function (c) { return c.length; })) * LH + 2.6 };
       });
-      var title = function (cont) {
+      var title = function () {
         doc.setFillColor(255, 243, 196); doc.rect(M, y, W - 2 * M, 7, "F");
         doc.setFillColor(232, 185, 60); doc.rect(M, y, 1.4, 7, "F");
         doc.setTextColor(6, 16, 74); doc.setFont("helvetica", "bold"); doc.setFontSize(9);
-        var t = g.name + (g.check ? " (à vérifier)" : "") + (cont ? " (suite)" : "");
+        var t = g.name + (g.check ? " (à vérifier)" : "");
         doc.text(doc.splitTextToSize(pdfText(t), W - 2 * M - 50)[0], M + 3.5, y + 4.8);
         doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(93, 100, 136);
         doc.text(g.rows.length + " dossier" + (g.rows.length > 1 ? "s" : ""), W - M - 2, y + 4.8, { align: "right" });
@@ -935,7 +935,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       };
       // Pas de titre d'école seul en bas de page : il faut la place du titre et d'au moins une ligne.
       if (y + 7 + lines[0].h > H - 12) { doc.addPage(); head(); } else if (y > 30) y += 2;
-      title(false);
+      title();
       // Sous-titre à chaque changement de niveau (BAC +1, BAC +2…), avec le nombre de dossiers de ce niveau.
       var perLevel = {}; g.rows.forEach(function (d) { var k = pdfLevel(d); perLevel[k] = (perLevel[k] || 0) + 1; });
       var level = null;
@@ -947,7 +947,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       };
       lines.forEach(function (l, i) {
         var lv = pdfLevel(l.d), isNew = lv !== level;
-        if (y + l.h + (isNew ? 5.5 : 0) > H - 12) { doc.addPage(); head(); title(true); if (!isNew) sub(lv); }
+        if (y + l.h + (isNew ? 5.5 : 0) > H - 12) { doc.addPage(); head(); } // pas de rappel de l'école ni du niveau en haut des pages suivantes (demande d'Edy)
         if (isNew) { level = lv; sub(lv); }
         if (l.d.status !== "soumis") { doc.setFillColor(255, 243, 214); doc.rect(M, y, W - 2 * M, l.h, "F"); }
         else if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, l.h, "F"); }
