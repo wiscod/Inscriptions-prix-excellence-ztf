@@ -167,6 +167,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   .m-tags{flex:none;display:flex;gap:4px}
   .m-school{font-weight:600;font-size:.92rem}
   .m-meta{display:flex;flex-wrap:wrap;gap:2px 12px;color:var(--muted);font-size:.86rem}
+  .m-tel{justify-self:start;display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 8px;border:1px solid var(--line);border-radius:999px;background:#fffcf4;color:var(--navy);font-weight:600;font-size:.9rem;text-decoration:none}
+  .m-tel::before{content:"";width:14px;height:14px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z'/%3E%3C/svg%3E") center/contain no-repeat}
   .m-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin-top:3px;padding-top:7px;border-top:1px solid #f1ead4;color:var(--muted);font-size:.78rem}
   .more .btn{width:100%}
   /* Comptes et journal : une carte par ligne, titre de colonne à gauche */
@@ -544,6 +546,11 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       [CYCLE[f.cycle], value(d, "level"), value(d, "field_of_study") !== "Non applicable" ? value(d, "field_of_study") : "", value(d, "average") ? "Moyenne " + value(d, "average") : ""]
         .filter(Boolean).forEach(function (v) { meta.appendChild(el("span", "", v)); });
       if (meta.childNodes.length) m.appendChild(meta);
+      // Téléphone : lien d'appel direct (le toucher appelle, sans ouvrir la fiche)
+      if (f.phone) {
+        var tel = el("a", "m-tel", value(d, "phone")); tel.href = "tel:" + String(f.phone_code || "") + String(f.phone).replace(/[^\d+]/g, "");
+        tel.addEventListener("click", function (e) { e.stopPropagation(); }); m.appendChild(tel);
+      }
       var foot = el("div", "m-foot");
       foot.appendChild(el("span", "", "N° " + (i + 1) + " · " + d.id));
       foot.appendChild(el("span", "", (d.status === "soumis" ? "Reçu le " : "Commencé le ") + fmt(d.submittedAt || d.createdAt)));
