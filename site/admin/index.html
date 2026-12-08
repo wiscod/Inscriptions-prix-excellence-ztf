@@ -132,6 +132,11 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
 #rows tr.grp td{background:var(--gold-l);border-bottom:1px solid var(--line);border-left:4px solid var(--gold);padding:8px 12px;position:sticky;left:0}
 #rows tr.grp b{font-family:Georgia,"Times New Roman",serif;color:var(--navy);font-size:.98rem}
 #rows tr.grp span{color:var(--muted);font-size:.82rem;margin-left:10px;white-space:nowrap}
+/* Sous-parties : niveau (filet doré) puis filière (en retrait) */
+#rows tr.grp.lv td{background:var(--paper);border-left:4px solid transparent;border-bottom:2px solid var(--gold);padding:10px 12px 5px 16px}
+#rows tr.grp.lv b{font-family:inherit;font-size:.86rem;font-weight:800;color:var(--gold-d);letter-spacing:.02em}
+#rows tr.grp.fil td{background:#fffcf4;border-left:4px solid transparent;padding:6px 12px 6px 30px}
+#rows tr.grp.fil b{font-family:inherit;font-size:.84rem;font-weight:700;font-style:italic;color:var(--navy)}
 
 /* ---------- Téléphone ---------- */
 @media (max-width:760px){
@@ -154,6 +159,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   #fSchool,#fGroup,#dupBtn{grid-column:1/-1}
   #rows tr.grp{background:none;border:0;border-radius:0;margin:18px 0 8px}
   #rows tr.grp:first-child{margin-top:4px}
+  #rows tr.grp.lv{margin:12px 0 6px}#rows tr.grp.fil{margin:4px 0 6px}
+  #rows tr.grp.lv td{border-radius:0;padding:6px 4px 4px}#rows tr.grp.fil td{border-radius:8px;padding:6px 10px 6px 16px}
   #rows tr.grp td{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-radius:10px;padding:9px 12px}
   .exports{display:block;grid-column:1/-1}
   #expBtn{width:100%;justify-content:center}
@@ -570,11 +577,27 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       return box;
     }
     var head = {}; groups.forEach(function (g) { if (g.name && g.rows.length) head[g.rows[0].id] = g; });
+    // Sous-parties, comme dans le PDF : par école → niveau puis filière ; par niveau → filière.
+    var mode = $("fGroup").value, subLv = mode === "ecole", subFil = mode === "ecole" || mode === "niveau";
+    var nb = function (n) { return n + " dossier" + (n > 1 ? "s" : ""); };
+    var cnt = {}; groups.forEach(function (g, gi) { g.rows.forEach(function (d) {
+      var a = gi + "|" + pdfLevel(d), b = a + "|" + filiere(d); cnt[a] = (cnt[a] || 0) + 1; cnt[b] = (cnt[b] || 0) + 1; d._g = gi; }); });
+    var curLv = null, curFil = null;
+    function subRow(cls, label, n) {
+      var r = el("tr", "grp " + cls), c = el("td"); c.colSpan = 13;
+      c.appendChild(el("b", "", label)); c.appendChild(el("span", "", nb(n))); r.appendChild(c); tb.appendChild(r);
+    }
     list.forEach(function (d, i) {
       if (head[d.id]) {
         var g = head[d.id], gr = el("tr", "grp"), gc = el("td"); gc.colSpan = 13;
         gc.appendChild(el("b", "", g.name)); gc.appendChild(el("span", "", g.rows.length + " dossier" + (g.rows.length > 1 ? "s" : "")));
-        gr.appendChild(gc); tb.appendChild(gr);
+        gr.appendChild(gc); tb.appendChild(gr); curLv = curFil = null;
+      }
+      if (subFil) {
+        var lk = d._g + "|" + pdfLevel(d), fk = lk + "|" + filiere(d);
+        if (subLv && lk !== curLv) { curLv = lk; curFil = null; subRow("lv", pdfLevel(d), cnt[lk]); }
+        // Sans filière (secondaire) : sous-partie « Sans filière » seulement si le niveau a aussi des filières.
+        if (fk !== curFil) { curFil = fk; if (filiere(d) || cnt[lk] !== cnt[fk]) subRow("fil", filiere(d) || "Sans filière", cnt[fk]); }
       }
       var tr = document.createElement("tr"), f = d.fields, school = (f.institution_name || "") + (f.school_is_new ? " (à vérifier)" : "");
       if (d.status !== "soumis") { tr.className = "draft"; drafts++; }
@@ -1084,7 +1107,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       doc.setTextColor(6, 16, 74); doc.setFont("times", "bold"); doc.setFontSize(15);
       doc.text(pdfText("Prix ZTF de l'excellence · Liste des candidatures"), M, 12);
       doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(93, 100, 136);
-      doc.text(pdfText(rows.length + " dossier(s) classés par école, niveau et filière (" + groups.length + " école" + (groups.length > 1 ? "s" : "") + ") · " + filterSummary() + " · exporté le " + stamp + " par " + (me.name || me.username)), M, 17.5);
+      doc.text(pdfText(rows.length + " dossier(s) classés par école, niveau et filière, puis par moyenne ("  + groups.length + " école" + (groups.length > 1 ? "s" : "") + ") · " + filterSummary() + " · exporté le " + stamp + " par " + (me.name || me.username)), M, 17.5);
       y = 22;
       doc.setFillColor(6, 16, 74); doc.rect(M, y, W - 2 * M, 7, "F");
       doc.setTextColor(255, 243, 196); doc.setFont("helvetica", "bold"); doc.setFontSize(7.5);
@@ -1114,19 +1137,33 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       // Pas de titre d'école seul en bas de page : il faut la place du titre et d'au moins une ligne.
       if (y + 7 + lines[0].h > H - 12) { doc.addPage(); head(); } else if (y > 30) y += 2;
       title();
-      // Sous-titre à chaque changement de niveau (BAC +1, BAC +2…), avec le nombre de dossiers de ce niveau.
-      var perLevel = {}; g.rows.forEach(function (d) { var k = pdfSub(d); perLevel[k] = (perLevel[k] || 0) + 1; });
-      var level = null;
-      var sub = function (name) {
-        doc.setTextColor(168, 118, 28); doc.setFont("helvetica", "bold"); doc.setFontSize(8);
-        doc.text(pdfText(name + " · " + perLevel[name] + " dossier" + (perLevel[name] > 1 ? "s" : "")), M + 3.5, y + 4);
-        y += 5.5; doc.setDrawColor(232, 185, 60); doc.setLineWidth(0.3); doc.line(M, y, W - M, y);
-        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5);
+      // Parties : un titre par niveau (BAC +1, BAC +2…), puis une sous-partie par filière (« Autre » regroupe le texte libre).
+      var nLv = {}, nFil = {};
+      g.rows.forEach(function (d) { var a = pdfLevel(d), b = a + "|" + filiere(d); nLv[a] = (nLv[a] || 0) + 1; nFil[b] = (nFil[b] || 0) + 1; });
+      var count = function (n) { return n + " dossier" + (n > 1 ? "s" : ""); };
+      var level = null, fil = null;
+      var partLevel = function (name) {
+        if (y > 40) y += 1.5;
+        doc.setTextColor(168, 118, 28); doc.setFont("helvetica", "bold"); doc.setFontSize(9);
+        doc.text(pdfText(name), M + 3.5, y + 4.4);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(93, 100, 136);
+        doc.text(count(nLv[name]), W - M - 2, y + 4.4, { align: "right" });
+        y += 6.2; doc.setDrawColor(232, 185, 60); doc.setLineWidth(0.4); doc.line(M, y, W - M, y);
+        doc.setFontSize(7.5);
+      };
+      var partFil = function (lv, name) {
+        doc.setTextColor(6, 16, 74); doc.setFont("helvetica", "bolditalic"); doc.setFontSize(8);
+        doc.text(pdfText(name || "Sans filière"), M + 8, y + 3.9);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(7.5); doc.setTextColor(93, 100, 136);
+        doc.text(count(nFil[lv + "|" + name]), W - M - 2, y + 3.9, { align: "right" });
+        y += 5.4; doc.setDrawColor(231, 220, 188); doc.setLineWidth(0.2); doc.line(M + 6, y, W - M, y);
       };
       lines.forEach(function (l, i) {
-        var lv = pdfSub(l.d), isNew = lv !== level;
-        if (y + l.h + (isNew ? 5.5 : 0) > H - 12) { doc.addPage(); head(); } // pas de rappel de l'école ni du niveau en haut des pages suivantes (demande d'Edy)
-        if (isNew) { level = lv; sub(lv); }
+        var lv = pdfLevel(l.d), fl = filiere(l.d), newLv = lv !== level, newFil = newLv || fl !== fil;
+        var showFil = newFil && (fl || nFil[lv + "|"] !== nLv[lv]), need = (newLv ? 7.7 : 0) + (showFil ? 5.4 : 0);
+        if (y + l.h + need > H - 12) { doc.addPage(); head(); } // pas de rappel de l'école ni du niveau en haut des pages suivantes (demande d'Edy)
+        if (newLv) { level = lv; partLevel(lv); }
+        if (newFil) { fil = fl; if (showFil) partFil(lv, fl); }
         if (l.d.status !== "soumis") { doc.setFillColor(255, 243, 214); doc.rect(M, y, W - 2 * M, l.h, "F"); }
         else if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, l.h, "F"); }
         doc.setTextColor(13, 19, 48);
