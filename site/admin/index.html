@@ -1051,10 +1051,12 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   function avgNum(d) { var f = d.fields, v = parseFloat(String(f.average || "").replace(",", ".")); return f.average_not_provided || isNaN(v) ? -1 : v; }
   // Ordre commun à la liste et au PDF : niveau (liste officielle), puis filière, puis moyenne décroissante, puis nom.
   // Filière (série / domaine) pour le classement ; vide si « Non applicable » ou non renseignée (placée en fin de niveau).
-  function filiere(d) { var v = value(d, "field_of_study"); return v === "Non applicable" ? "" : v; }
+  // Toutes les filières « Autre : … » (texte libre) forment un seul groupe « Autre », après les filières de la liste.
+  function filiere(d) { var v = d.fields.field_of_study; if (v === "Other") return "Autre"; v = value(d, "field_of_study"); return v === "Non applicable" ? "" : v; }
+  function filRank(f) { return f === "Autre" ? 1 : f ? 0 : 2; }
   function byLevelAvg(a, b) {
     var fa = filiere(a), fb = filiere(b);
-    return (levelRank(a) - levelRank(b)) || ((!fa) - (!fb)) || fa.localeCompare(fb, "fr", { sensitivity: "base" }) || (avgNum(b) - avgNum(a)) ||
+    return (levelRank(a) - levelRank(b)) || (filRank(fa) - filRank(fb)) || fa.localeCompare(fb, "fr", { sensitivity: "base" }) || (avgNum(b) - avgNum(a)) ||
       ((a.fields.last_name || "") + " " + (a.fields.first_name || "")).localeCompare((b.fields.last_name || "") + " " + (b.fields.first_name || ""), "fr", { sensitivity: "base" });
   }
   function levelRank(d) { for (var i = 0; i < ZL.levels.length; i++) if (ZL.levels[i][0] === d.fields.level) return i; return ZL.levels.length; }
