@@ -1149,7 +1149,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       var s = 3.6, bx = x + (PDF_COLS[AUD_I][1] - s) / 2, by = rowY + 0.9;
       doc.setDrawColor(13, 19, 48); doc.setLineWidth(0.3); doc.setFillColor(255, 255, 255); doc.rect(bx, by, s, s, "FD");
       var cb = new doc.AcroFormCheckBox();
-      cb.fieldName = "auditionne_" + d.id; cb.Rect = [bx, by, s, s]; cb.appearanceState = "Off";
+      cb.fieldName = "auditionne_" + d.id; cb.Rect = [bx, by, s, s]; cb.appearanceState = "Off"; cb.value = "Off"; // sans value, jsPDF écrit /V /On : iOS affiche alors la case cochée
       doc.addField(cb);
     }
     var groups = schoolGroups(rows);
