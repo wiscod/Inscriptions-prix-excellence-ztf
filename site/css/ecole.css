@@ -50,3 +50,7 @@ html[lang=en] .facts .l:after{content:":"}
 ::selection{background:var(--gold-l);color:var(--night)}
 input,textarea{caret-color:var(--navy)}
 input[type=checkbox]{accent-color:var(--navy)}
+
+/* Mention « Auditions terminées » sous le nom de l'école (ZTF_AUDITIONS_TERMINEES, maquettes/shared/ecoles-fermees.js) */
+.auditions-badge{margin:4px 0 0;display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:999px;background:rgba(3,10,51,.6);border:1.5px solid var(--gold);color:var(--gold-l);font-weight:800;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase}
+.auditions-badge:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--gold);flex:none}
