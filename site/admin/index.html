@@ -300,7 +300,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       <select id="fStatus" aria-label="État du dossier"><option value="">Tous les états</option><option value="soumis">Dossiers envoyés</option><option value="en_cours">Envois inachevés</option><option value="anciens">Anciens dossiers (doublons)</option></select>
       <select id="fCycle" aria-label="Cycle"><option value="">Secondaire et supérieur</option><option value="secondary">Secondaire</option><option value="higher">Supérieur</option></select>
       <select id="fSchool" aria-label="École"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles de la liste</option><option value="new">Écoles à vérifier (hors liste)</option></select>
-      <select id="fSort" aria-label="Classer par"><option value="note">Classer par moyenne</option><option value="niveau">Classer par niveau et filière</option><option value="date">Classer par date de réception</option></select>
+      <select id="fSort" aria-label="Classer par"><option value="note">Classer par moyenne</option><option value="niveau">Classer par niveau et filière</option><option value="inscrit">Classer par date et heure d'inscription (les premiers d'abord)</option><option value="date">Classer par date et heure d'inscription (les derniers d'abord)</option></select>
       <select id="fGroup" aria-label="Regrouper par"><option value="ecole">Regrouper par école</option><option value="cycle">Regrouper par cycle</option><option value="niveau">Regrouper par classe / niveau</option><option value="etat">Regrouper par état</option><option value="">Sans regroupement</option></select>
       <div class="exports" id="exp">
         <button type="button" class="btn" id="expBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="expMenu"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4.5 16.5V19a1.5 1.5 0 0 0 1.5 1.5h12a1.5 1.5 0 0 0 1.5-1.5v-2.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="expLbl">Exporter</span><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="m3 4.5 3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -1090,7 +1090,10 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   function rowOrder() {
     var k = $("fSort").value;
     if (k === "niveau") return byLevelAvg;
-    if (k === "date") return function (a, b) { return String(b.submittedAt || b.createdAt || "").localeCompare(String(a.submittedAt || a.createdAt || "")); };
+    // Date-heure d'inscription = envoi du dossier (ou début de saisie pour un envoi inachevé), à la seconde près.
+    var at = function (d) { return String(d.submittedAt || d.createdAt || ""); };
+    if (k === "date") return function (a, b) { return at(b).localeCompare(at(a)); };
+    if (k === "inscrit") return function (a, b) { return (!at(a) - !at(b)) || at(a).localeCompare(at(b)); };
     return function (a, b) { return (avgNum(b) - avgNum(a)) || byName(a, b); };
   }
   function byLevelAvg(a, b) {
@@ -1137,7 +1140,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       doc.setTextColor(6, 16, 74); doc.setFont("times", "bold"); doc.setFontSize(15);
       doc.text(pdfText("Prix ZTF de l'excellence · Liste des candidatures"), M, 12);
       doc.setFont("helvetica", "normal"); doc.setFontSize(8.5); doc.setTextColor(93, 100, 136);
-      doc.text(pdfText(rows.length + " dossier(s) classés par école, niveau et filière, puis " + ($("fSort").value === "date" ? "par date de réception" : "par moyenne décroissante") + " (" + groups.length + " école" + (groups.length > 1 ? "s" : "") + ") · " + filterSummary() + " · exporté le " + stamp + " par " + (me.name || me.username)), M, 17.5);
+      doc.text(pdfText(rows.length + " dossier(s) classés par école, niveau et filière, puis " + ({ date: "par date d'inscription (les derniers d'abord)", inscrit: "par date d'inscription (les premiers d'abord)" }[$("fSort").value] || "par moyenne décroissante") + " (" + groups.length + " école" + (groups.length > 1 ? "s" : "") + ") · " + filterSummary() + " · exporté le " + stamp + " par " + (me.name || me.username)), M, 17.5);
       y = 22;
       doc.setFillColor(6, 16, 74); doc.rect(M, y, W - 2 * M, 7, "F");
       doc.setTextColor(255, 243, 196); doc.setFont("helvetica", "bold"); doc.setFontSize(7.5);
