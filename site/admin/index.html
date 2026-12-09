@@ -1067,8 +1067,10 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   // Les polices standard du PDF ne couvrent que l'alphabet latin courant : on remplace les autres caractères.
   function pdfText(s) { return String(s == null ? "" : s).replace(/[’‘]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/…/g, "...").replace(/\s+/g, " ").replace(/[^\x20-\xFF]/g, "?"); }
   // Le PDF est classé par école : l'école sert de titre de groupe, elle n'a donc pas de colonne.
-  var PDF_BASE = [["N°", 8], ["Reçu le", 21], ["N° de dossier", 24], ["Nom", 36], ["Prénom", 36], ["Téléphone", 27], ["Cycle", 17],
-    ["Classe / niveau", 36], ["Série / domaine", 40], ["Moyenne", 15], ["État", 17]];
+  // « Auditionné » : cases Oui / Non vides, à cocher à la main le jour de l'audition (facultatif).
+  var PDF_BASE = [["N°", 8], ["Reçu le", 18], ["N° de dossier", 22], ["Nom", 32], ["Prénom", 32], ["Téléphone", 24], ["Cycle", 14],
+    ["Classe / niveau", 32], ["Série / domaine", 40], ["Moyenne", 14], ["État", 15], ["Auditionné", 26]];
+  var PDF_AUD_I = PDF_BASE.length - 1;
   // Libellé court du niveau pour le PDF : « BAC +1 » plutôt que « BAC +1 / Bachelor's 1st year ».
   // Sous-titre du PDF : niveau et filière (« BAC +1 · Génie civil »).
   function pdfSub(d) { var f = filiere(d); return pdfLevel(d) + (f ? " · " + f : ""); }
@@ -1120,8 +1122,8 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     return a >= 0 && a < 120 ? a + " ans" : "";
   }
   async function buildPdf(rows, withAge) {
-    // Variante « PDF avec l'âge » : la dernière colonne donne l'âge au lieu de l'état.
-    var PDF_COLS = withAge ? PDF_BASE.slice(0, -1).concat([["Âge", 17]]) : PDF_BASE;
+    // Variante « PDF avec l'âge » : la colonne État devient Âge ; « Auditionné » reste en dernière colonne.
+    var PDF_COLS = withAge ? PDF_BASE.slice(0, -2).concat([["Âge", 15], PDF_BASE[PDF_AUD_I]]) : PDF_BASE;
     var JsPDF = await loadJsPDF();
     var doc = new JsPDF({ unit: "mm", format: "a4", orientation: "landscape" }), W = 297, H = 210, M = 10, LH = 3.3, y = 0;
     var stamp = new Date().toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
@@ -1138,14 +1140,27 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       var x = M; cols.forEach(function (c) { if (c[2]) doc.text(pdfText(c[0]), x + c[1] - 2, y + 4.6, { align: "right" }); else doc.text(pdfText(c[0]), x + 1.2, y + 4.6); x += c[1]; });
       y += 7; doc.setFont("helvetica", "normal");
     }
+    // Cases vides Oui / Non dans la colonne Auditionné (à cocher sur le papier).
+    function drawAuditionBoxes(x, rowY) {
+      var bx = x + 1.4, by = rowY + 1.6, s = 2.8;
+      doc.setDrawColor(13, 19, 48); doc.setLineWidth(0.35); doc.setFillColor(255, 255, 255);
+      doc.rect(bx, by, s, s, "FD");
+      doc.setFont("helvetica", "normal"); doc.setFontSize(7); doc.setTextColor(13, 19, 48);
+      doc.text("Oui", bx + s + 1.2, by + 2.3);
+      doc.rect(bx + 12.5, by, s, s, "FD");
+      doc.text("Non", bx + 12.5 + s + 1.2, by + 2.3);
+    }
     var groups = schoolGroups(rows);
     head();
     groups.forEach(function (g) {
       var lines = g.rows.map(function (d, i) {
         var f = d.fields;
         var vals = [String(i + 1), fmt(d.submittedAt || d.createdAt), d.id, f.last_name, f.first_name, value(d, "phone"), CYCLE[f.cycle] || "", pdfLevel(d),
-          value(d, "field_of_study"), value(d, "average"), withAge ? ageOf(d) : stateLabel(d)];
-        var cells = vals.map(function (v, k) { return doc.splitTextToSize(pdfText(v), PDF_COLS[k][1] - 2.4).slice(0, 4); });
+          value(d, "field_of_study"), value(d, "average"), withAge ? ageOf(d) : stateLabel(d), ""];
+        var cells = vals.map(function (v, k) {
+          if (k === PDF_AUD_I) return [""];
+          return doc.splitTextToSize(pdfText(v), PDF_COLS[k][1] - 2.4).slice(0, 4);
+        });
         return { d: d, cells: cells, h: Math.max.apply(null, cells.map(function (c) { return c.length; })) * LH + 2.6 };
       });
       var title = function () {
@@ -1192,7 +1207,11 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
         if (l.d.status !== "soumis") { doc.setFillColor(255, 243, 214); doc.rect(M, y, W - 2 * M, l.h, "F"); }
         else if (i % 2) { doc.setFillColor(251, 248, 239); doc.rect(M, y, W - 2 * M, l.h, "F"); }
         doc.setTextColor(13, 19, 48);
-        var x = M; l.cells.forEach(function (c, k) { doc.text(c, x + 1.2, y + 3.6, { lineHeightFactor: 1.15 }); x += PDF_COLS[k][1]; });
+        var x = M; l.cells.forEach(function (c, k) {
+          if (k === PDF_AUD_I) drawAuditionBoxes(x, y);
+          else doc.text(c, x + 1.2, y + 3.6, { lineHeightFactor: 1.15 });
+          x += PDF_COLS[k][1];
+        });
         y += l.h; doc.setDrawColor(231, 220, 188); doc.setLineWidth(0.2); doc.line(M, y, W - M, y);
       });
     });
