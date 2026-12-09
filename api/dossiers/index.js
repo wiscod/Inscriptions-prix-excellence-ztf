@@ -33,8 +33,12 @@ export default {
     const { fields, errors } = validateFields(body.fields || {});
 
     // Écoles dont les candidatures sont fermées (maquettes/shared/ecoles-fermees.js).
+    // Même schéma bilingue que le blocage IP (error + error_en) : le navigateur choisit selon la langue du formulaire.
     if (fields.school_id && ECOLES_FERMEES.has(fields.school_id)) {
-      return fail("Les candidatures pour cette école sont closes.", 403);
+      return json({
+        error: "Les candidatures pour cette école sont clôturées.",
+        error_en: "Applications for this school are closed.",
+      }, 403);
     }
 
     const files = [];

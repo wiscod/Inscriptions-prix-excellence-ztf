@@ -120,7 +120,7 @@ Les candidats ne sont jamais limités en temps normal. Une adresse IP n'est bloq
 | `DEADLINE` | date limite (ISO 8601, ex. `2027-03-31T23:59:59+01:00`) ; après elle, les nouveaux dossiers sont refusés | non |
 | `EDIT_DEADLINE` | date limite des modifications par les candidats (même format) ; sans elle, `DEADLINE` s'applique | non |
 
-Fermeture par école (sans date limite globale) : liste `ZTF_ECOLES_FERMEES` dans [`maquettes/shared/ecoles-fermees.js`](maquettes/shared/ecoles-fermees.js). La page de l'école affiche « Candidatures closes » à la place du formulaire, et `POST /api/dossiers` refuse tout nouveau dossier pour ces identifiants. Pour rouvrir : retirer l'identifiant de la liste, puis redéployer.
+Fermeture par école (sans date limite globale) : liste `ZTF_ECOLES_FERMEES` dans [`maquettes/shared/ecoles-fermees.js`](maquettes/shared/ecoles-fermees.js). La page de l'école affiche « Candidatures clôturées » à la place du formulaire, et `POST /api/dossiers` refuse tout nouveau dossier pour ces identifiants. Pour rouvrir : retirer l'identifiant de la liste, puis redéployer.
 
 Une variable modifiée ne s'applique qu'au déploiement suivant.
 

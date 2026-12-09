@@ -44,16 +44,19 @@
   function ServerError(message, status, data) { var e = new Error(message); e.status = status; e.data = data; return e; }
   async function readError(res) {
     var data = {}; try { data = await res.json(); } catch (e) { /* réponse non JSON */ }
+    var lang = t("lang.code"); // « fr », « en », ou « fr / en » sur les pages bilingues
+    // Messages déjà bilingues côté serveur (blocage IP, école clôturée, …) : une seule langue, sans mélange.
+    if (data.error && data.error_en) {
+      var localized = lang === "en" ? data.error_en : lang === "fr" ? data.error : data.error + " / " + data.error_en;
+      if (data.blocked) {
+        var blockedErr = new Error(localized);
+        blockedErr.blocked = true;
+        return blockedErr;
+      }
+      return ServerError(t("err.server") + " " + localized, res.status, data);
+    }
     var msg = data.error || (res.status + " " + res.statusText);
     if (data.details && data.details.length) msg += " " + data.details[0];
-    if (data.blocked) {
-      // Adresse IP bloquée : on affiche l'avertissement du serveur tel quel, dans la langue du formulaire.
-      var lang = t("lang.code"); // « fr », « en », ou « fr / en » sur les pages bilingues
-      var text = lang === "en" ? data.error_en : lang === "fr" ? data.error : data.error + " / " + data.error_en;
-      var err = new Error(text || data.error);
-      err.blocked = true;
-      return err;
-    }
     if (res.status === 429) msg = t("err.tooMany");
     return ServerError(t("err.server") + " " + msg, res.status, data);
   }

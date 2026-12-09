@@ -15,7 +15,7 @@
     "a.venue": ["Palais des Sports", "Palais des Sports"],
     "a.cd.days": ["jours", "days"], "a.cd.hours": ["heures", "hours"], "a.cd.min": ["min", "min"], "a.cd.sec": ["s", "s"],
     "a.cd.left": ["avant la clôture des candidatures", "until applications close"],
-    "a.cd.closed": ["Candidatures closes", "Applications closed"],
+    "a.cd.closed": ["Candidatures clôturées", "Applications closed"],
     "a.note.title": ["Note importante à tout élève et étudiant", "Important note to every pupil and student"],
     "a.note.1": ["Aucune porte n'est fermée à un étudiant véritablement excellent !", "No door is closed to a truly excellent student!"],
     "a.note.2": ["Qu'il s'agisse d'une bourse d'études, d'un emploi ou de toute autre opportunité, un étudiant véritablement excellent est toujours recherché.", "Whether it is a scholarship, a job or any other opportunity, a truly excellent student is always in demand."],
