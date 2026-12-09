@@ -471,7 +471,13 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
     ["expBtn", "batch", "pdf", "pdfAge", "pdfCheck", "xlsx", "csv", "dupBtn"].forEach(function (id) { $(id).hidden = !can("gestionnaire"); });
     // Lecteur : la liste seulement, sans ouvrir les dossiers.
     $("rows").classList.toggle("listonly", !can("gestionnaire"));
-    screen("app"); tab("tDossiers"); load(true);
+    screen("app"); tab("tDossiers"); loadEverything();
+  }
+  /* Charge toute la liste (par paquets de 100) : sans cela, les filtres et les regroupements ne voyaient que les
+     100 dossiers les plus récents (ex. un dossier « Autres écoles » du 03/12 manquait, 09/12). */
+  async function loadEverything() {
+    await load(true);
+    while (token && items.length < total) { var n = items.length; await load(false); if (items.length === n) break; }
   }
   function logout(msg) {
     token = ""; me = null; save(null); items = []; offset = 0; total = 0;
