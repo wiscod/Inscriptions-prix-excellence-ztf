@@ -107,13 +107,13 @@
     });
     if (!found) { p.selected = true; s.value = ""; }
   }
-  function setDatalist(id, values, input) {
+  function setDatalist(id, values, input, labelOf) {
     if (!input) return;
     var dl = document.getElementById(id) || document.createElement("datalist");
-    var sig = values.length + ":" + (values[0] || "");
+    var sig = values.length + ":" + (values[0] || "") + ":" + lang;
     if (dl.getAttribute("data-set") !== sig) {
       dl.id = id; dl.innerHTML = ""; dl.setAttribute("data-set", sig);
-      values.forEach(function (v) { dl.appendChild(opt(v, v)); });
+      values.forEach(function (v) { var o = opt(v, v), l = labelOf && labelOf(v); if (l) o.label = l; dl.appendChild(o); });
       document.body.appendChild(dl);
     }
     input.setAttribute("list", id); input.setAttribute("autocomplete", "off");
@@ -191,7 +191,9 @@
     var cat = el("institution_category").value, cyc = cycle(), sec = cyc === "secondary";
     var n = el("institution_name");
     n.disabled = !cat; setKey(n, cat ? "ph.school" : "ph.needCategory", "data-i18n-ph");
-    setDatalist("ztf-schools-" + (cat || "none"), cat ? schoolsFor(cat).map(function (s) { return s[1]; }) : [], n);
+    setDatalist("ztf-schools-" + (cat || "none"), cat ? schoolsFor(cat).map(function (s) { return s[1]; }) : [], n,
+      function (v) { var s = schoolsFor(cat).filter(function (x) { return x[1] === v; })[0]; return s && auditionsDone(s[0]) ? v + " · " + tr("auditions.done") : ""; });
+    updateAuditionsNote();
     $$("[data-ztf-add-school]").forEach(function (b) { b.disabled = !cat; });
 
     var lv = levelOptions(cyc);
@@ -223,6 +225,27 @@
     var list = window.ZTF_ECOLES_FERMEES || [];
     return !!(id && list.indexOf(id) !== -1);
   }
+  /* Auditions terminées : maquettes/shared/ecoles-fermees.js (ZTF_AUDITIONS_TERMINEES). La fermeture du dépôt dépend de ZTF_ECOLES_FERMEES. */
+  function auditionsDone(id) {
+    var list = window.ZTF_AUDITIONS_TERMINEES || [];
+    return !!(id && list.indexOf(id) !== -1);
+  }
+  function updateAuditionsNote() {
+    var id = el("school_id") && el("school_id").value, on = auditionsDone(id);
+    var key = schoolClosed(id) ? "auditions.closed.school" : "auditions.done.school";
+    $$("[data-ztf-auditions-done]").forEach(function (n) {
+      n.hidden = !on;
+      if (n.getAttribute("data-i18n") !== key) { n.setAttribute("data-i18n", key); paint(n, key, false); }
+    });
+  }
+  /* Page d'une école (/enset, /udm) : mention dans l'en-tête, sous le nom de l'école. */
+  function markAuditionsHero() {
+    if (!auditionsDone(window.ZTF_FIXED_SCHOOL) || $("[data-ztf-auditions-badge]")) return;
+    var host = $(".hero-in"); if (!host) return;
+    var b = document.createElement("p");
+    b.className = "auditions-badge"; b.setAttribute("data-ztf-auditions-badge", ""); b.setAttribute("data-i18n", "auditions.done");
+    host.appendChild(b);
+  }
   function pageClosed() {
     return schoolClosed(window.ZTF_FIXED_SCHOOL);
   }
@@ -236,6 +259,7 @@
     var v = el("institution_name").value.trim().toLowerCase(), cat = el("institution_category").value;
     var hit = schoolsFor(cat).filter(function (s) { return s[1].toLowerCase() === v; })[0];
     el("school_id").value = hit ? hit[0] : "";
+    updateAuditionsNote();
   }
   function onLevel() {
     var phd = el("level").value === "PhD", cb = el("average_not_provided");
@@ -355,7 +379,7 @@
       dlg.addEventListener("close", function () {
         var v = dlg.querySelector("[name=school]").value.trim();
         if (dlg.returnValue === "ok" && v) {
-          el("institution_name").value = v; el("school_id").value = ""; clearError("institution_name");
+          el("institution_name").value = v; el("school_id").value = ""; clearError("institution_name"); updateAuditionsNote();
           toast(tr("toast.school"), tr("toast.school.d", { name: v })); refresh();
         }
       });
@@ -703,7 +727,7 @@
     }
     if (el("cycle")) { el("cycle").value = cycleOfCategory(f.institution_category) || ""; updateCategories(); }
     el("institution_category").value = f.institution_category; updateDependent();
-    el("institution_name").value = f.institution_name || ""; el("school_id").value = f.school_id || "";
+    el("institution_name").value = f.institution_name || ""; el("school_id").value = f.school_id || ""; updateAuditionsNote();
     // Page d'une école : si le dossier est d'une autre école, on rend la catégorie et l'école modifiables.
     var fx = fixedSchool();
     if (fx && f.school_id !== fx[0]) { var c = container("institution_category"); if (c && c.parentNode) c.parentNode.style.display = ""; }
@@ -961,6 +985,7 @@
 
   function init() {
     form = $("[data-ztf-form]"); if (!form) return;
+    markAuditionsHero();
     if (pageClosed()) { showClosedPage(); return; }
     injectBaseStyles();
     form.setAttribute("novalidate", "");

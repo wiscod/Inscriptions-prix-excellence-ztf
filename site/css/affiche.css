@@ -84,6 +84,10 @@ input:focus,select:focus,textarea:focus{outline:none}
 .hint{font-size:.78rem;margin:0}
 .notice{border-radius:10px;padding:11px 14px;font-size:.86rem;margin:0 0 18px}
 .link-btn{align-self:flex-start;background:none;border:0;font:inherit;font-size:.84rem;font-weight:700;cursor:pointer;padding:2px 0}.link-btn:disabled{opacity:.4;cursor:not-allowed}
+.ztf-auditions-done{align-self:flex-start;display:flex;align-items:center;gap:8px;margin:6px 0 0;padding:6px 11px;border-radius:8px;font-size:.84rem;font-weight:700;line-height:1.35}
+.ztf-auditions-done:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--gold-d);flex:none}
+.form-light .ztf-auditions-done{background:#fff6dc;border:1px solid var(--gold);color:var(--navy)}
+.form-dark .ztf-auditions-done{background:rgba(232,185,60,.12);border:1px solid var(--gold);color:var(--gold-l)}
 .captcha{margin:6px 0 16px}
 .foot-note{text-align:center;font-size:.8rem;margin:10px 0 0}
 .choice-opt b{font-size:1rem}

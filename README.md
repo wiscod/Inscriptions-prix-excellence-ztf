@@ -122,6 +122,8 @@ Les candidats ne sont jamais limités en temps normal. Une adresse IP n'est bloq
 
 Fermeture par école (sans date limite globale) : liste `ZTF_ECOLES_FERMEES` dans [`maquettes/shared/ecoles-fermees.js`](maquettes/shared/ecoles-fermees.js). La page de l'école affiche « Candidatures clôturées » à la place du formulaire, et `POST /api/dossiers` refuse tout nouveau dossier pour ces identifiants. Pour rouvrir : retirer l'identifiant de la liste, puis redéployer.
 
+Auditions terminées : liste `ZTF_AUDITIONS_TERMINEES` dans le même fichier. La page de l'école affiche « Auditions terminées » dans son en-tête, et la page générale l'indique sous le champ de l'école quand elle est choisie (et dans la liste de suggestions). Cette liste ne ferme rien à elle seule.
+
 Une variable modifiée ne s'applique qu'au déploiement suivant.
 
 ## Structure
@@ -147,7 +149,7 @@ lib/                          stockage Blob, contrôles des champs, comptes et j
 maquettes/
   shared/ztf-lists.js         listes officielles (générées depuis apply.excellenceawardsztf.com)
   shared/form-data.js         paramètres (date limite, contact, WhatsApp, 4 Mo par fichier)
-  shared/ecoles-fermees.js    écoles dont les candidatures sont fermées (navigateur + API)
+  shared/ecoles-fermees.js    écoles fermées (navigateur + API) et écoles aux auditions terminées
   shared/form-i18n.js         textes de l'interface en français et en anglais
   shared/form-markup.js       champs du formulaire
   shared/form-engine.js       langue, champs dépendants, validation, pièces jointes, fiche PDF

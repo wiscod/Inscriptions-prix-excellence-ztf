@@ -61,6 +61,7 @@
       field("institution_category", label("institution_category", "lbl.institution_category", 1) + select("institution_category")) +
       field("institution_name", label("institution_name", "lbl.institution_name", 1) + input("institution_name") +
         '<input type="hidden" name="school_id">' +
+        '<p class="ztf-auditions-done" data-ztf-auditions-done role="status" hidden data-i18n="auditions.done.school"></p>' +
         '<button type="button" class="link-btn" data-ztf-add-school data-i18n="btn.addSchool"></button>' + hint("hint.school")) +
     "</div>" +
     '<div class="f-grid cols-3">' +
