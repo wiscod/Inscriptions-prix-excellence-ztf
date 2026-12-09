@@ -168,6 +168,11 @@ window.ZTF_I18N = {
   "lookup.mock": ["Recherche indisponible dans la maquette.", "Search is not available in the mock-up."],
   "deadline.label": ["Date limite de candidature", "Application deadline"],
   "deadline.text": ["Vous pouvez soumettre votre dossier jusqu'au <strong>{deadline}</strong> inclus.", "You can submit your application until <strong>{deadline}</strong> inclusive."],
+  "closed.school": ["Les candidatures pour cette école sont closes.", "Applications for this school are closed."],
+  "e.closed.text": [
+    "Les candidatures pour cette école sont maintenant closes. Merci de votre intérêt pour le Prix d'Excellence ZTF.",
+    "Applications for this school are now closed. Thank you for your interest in the ZTF Excellence Award."
+  ],
   "progress.done": ["du dossier complété", "of the application complete"],
 
   /* Démo */

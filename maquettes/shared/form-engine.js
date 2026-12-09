@@ -217,6 +217,15 @@
     var id = window.ZTF_FIXED_SCHOOL;
     return id ? L.schools.filter(function (s) { return s[0] === id; })[0] || null : null;
   }
+  /* Écoles fermées : maquettes/shared/ecoles-fermees.js (ZTF_ECOLES_FERMEES), ou drapeau page ZTF_APPLICATIONS_CLOSED. */
+  function schoolClosed(id) {
+    if (window.ZTF_APPLICATIONS_CLOSED) return true;
+    var list = window.ZTF_ECOLES_FERMEES || [];
+    return !!(id && list.indexOf(id) !== -1);
+  }
+  function pageClosed() {
+    return schoolClosed(window.ZTF_FIXED_SCHOOL);
+  }
   function applyFixedSchool() {
     var s = fixedSchool(); if (!s) return;
     el("institution_category").value = s[2]; updateDependent();
@@ -749,8 +758,12 @@
   function onSubmit(e) {
     e.preventDefault();
     if (!validate()) return;
-    busy(true);
     var fields = payload();
+    if (!editing && schoolClosed(fields.school_id)) {
+      toast(tr("toast.failed"), tr("closed.school"), true);
+      return;
+    }
+    busy(true);
     if (editing) {
       var add = {}; Object.keys(fileStore).forEach(function (k) { add[k] = fileStore[k].slice(); });
       var keep = Object.keys(kept).reduce(function (a, k) { return a.concat(kept[k].map(function (x) { return { field: k, index: x.index }; })); }, []);
@@ -909,12 +922,46 @@
       ".ztf-draft{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 18px;padding:10px 14px;border-radius:12px;background:rgba(51,161,90,.08);border:1px solid rgba(51,161,90,.35);font-size:.88rem}" +
       ".ztf-draft button{font:inherit;font-weight:700;background:none;border:0;padding:6px 0;color:inherit;text-decoration:underline;cursor:pointer}" +
       "#ztf-offline{position:fixed;left:0;right:0;top:0;z-index:10000;padding:8px 16px;text-align:center;font:600 13px/1.4 system-ui,sans-serif;background:#8a5a00;color:#fff}" +
+      ".closed{text-align:center;padding:48px 12px 36px}.closed h2{margin:0 0 12px;font-family:Cinzel,Georgia,serif;font-weight:900;font-size:clamp(1.4rem,3vw,1.9rem);color:var(--navy,#06104a);text-wrap:balance}" +
+      ".closed p{margin:0 auto;max-width:34em;color:var(--muted,#5d6488);font-size:1rem;line-height:1.55;text-wrap:pretty}" +
       "[hidden]{display:none!important}";
     var s = document.createElement("style"); s.textContent = css; document.head.insertBefore(s, document.head.firstChild);
   }
 
+  /** Remplace le formulaire par la page « candidatures closes » (école fermée). */
+  function showClosedPage() {
+    injectBaseStyles();
+    $$("[data-ztf-hide-on-success]").forEach(function (n) { n.hidden = true; });
+    $$("[data-ztf-success]").forEach(function (n) { n.hidden = true; });
+    var host = $(".form-light") || $("main") || document.body;
+    if (!$("[data-ztf-closed]")) {
+      var box = document.createElement("div");
+      box.className = "closed";
+      box.setAttribute("data-ztf-closed", "");
+      box.setAttribute("role", "status");
+      box.innerHTML = '<h2 data-i18n="a.cd.closed"></h2><p data-i18n="e.closed.text"></p>';
+      host.appendChild(box);
+    }
+    function paintClosed() {
+      document.documentElement.lang = lang === "en" ? "en" : "fr";
+      $$("[data-i18n]").forEach(function (n) { paint(n, n.getAttribute("data-i18n"), false); });
+      $$("[data-i18n-aria]").forEach(function (n) { n.setAttribute("aria-label", tr(n.getAttribute("data-i18n-aria"))); });
+      $$("[data-ztf-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-ztf-lang") === lang)); });
+    }
+    $$("[data-ztf-lang]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        lang = b.getAttribute("data-ztf-lang") || "fr";
+        try { localStorage.setItem("ztf-lang", lang); } catch (e) { /* stockage indisponible */ }
+        paintClosed();
+      });
+    });
+    paintClosed();
+    var skip = $(".skip-link"); if (skip) skip.hidden = true;
+  }
+
   function init() {
     form = $("[data-ztf-form]"); if (!form) return;
+    if (pageClosed()) { showClosedPage(); return; }
     injectBaseStyles();
     form.setAttribute("novalidate", "");
 

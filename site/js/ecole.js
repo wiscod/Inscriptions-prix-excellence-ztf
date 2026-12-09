@@ -22,7 +22,11 @@
     "e.enspd.logo.alt": ["Logo de l'ENSPD", "ENSPD logo"],
     "e.udm.name": ["Université des Montagnes", "Université des Montagnes"],
     "e.udm.city": ["Bangangté", "Bangangté"],
-    "e.udm.logo.alt": ["Logo de l'Université des Montagnes", "Université des Montagnes logo"]
+    "e.udm.logo.alt": ["Logo de l'Université des Montagnes", "Université des Montagnes logo"],
+    "e.closed.text": [
+      "Les candidatures pour cette école sont maintenant closes. Merci de votre intérêt pour le Prix d'Excellence ZTF.",
+      "Applications for this school are now closed. Thank you for your interest in the ZTF Excellence Award."
+    ]
   };
   window.ZTF_PAGE_I18N = window.ZTF_PAGE_I18N || {};
   Object.keys(T).forEach(function (k) { window.ZTF_PAGE_I18N[k] = T[k]; });

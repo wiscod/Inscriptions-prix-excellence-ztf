@@ -12,6 +12,9 @@ import {
 } from "../../lib/common.js";
 import { blockedResponse, strike } from "../../lib/guard.js";
 import { logEvent } from "../../lib/auth.js";
+import "../../maquettes/shared/ecoles-fermees.js";
+
+const ECOLES_FERMEES = new Set(globalThis.ZTF_ECOLES_FERMEES || []);
 
 export default {
   async fetch(req) {
@@ -28,6 +31,11 @@ export default {
     try { body = await req.json(); } catch { return fail("Requête illisible."); }
 
     const { fields, errors } = validateFields(body.fields || {});
+
+    // Écoles dont les candidatures sont fermées (maquettes/shared/ecoles-fermees.js).
+    if (fields.school_id && ECOLES_FERMEES.has(fields.school_id)) {
+      return fail("Les candidatures pour cette école sont closes.", 403);
+    }
 
     const files = [];
     for (const raw of Array.isArray(body.files) ? body.files : []) {
