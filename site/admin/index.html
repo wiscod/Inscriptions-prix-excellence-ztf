@@ -299,7 +299,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       <input id="q" type="search" placeholder="Rechercher : nom, numéro, école, ville, téléphone…">
       <select id="fStatus" aria-label="État du dossier"><option value="">Tous les états</option><option value="soumis">Dossiers envoyés</option><option value="en_cours">Envois inachevés</option><option value="anciens">Anciens dossiers (doublons)</option></select>
       <select id="fCycle" aria-label="Cycle"><option value="">Secondaire et supérieur</option><option value="secondary">Secondaire</option><option value="higher">Supérieur</option></select>
-      <select id="fSchool" aria-label="École"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles de la liste</option><option value="new">Écoles à vérifier (hors liste)</option></select>
+      <select id="fSchool" aria-label="École"><option value="">Toutes les écoles</option><optgroup label="Les 5 écoles partenaires"><option value="ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique">ENSPY (Polytechnique Yaoundé)</option><option value="faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i">FMSB (Médecine Yaoundé I)</option><option value="enset-de-douala">ENSET Douala</option><option value="ecole-nationale-superieure-polytechnique-de-douala">ENSPD (Polytechnique Douala)</option><option value="universite-des-montagnes-udm-bangante">UdM (Université des Montagnes)</option></optgroup><option value="autres">Autres écoles</option></select>
       <select id="fSort" aria-label="Classer par"><option value="note">Classer par moyenne</option><option value="niveau">Classer par niveau et filière</option><option value="inscrit">Classer par date et heure d'inscription (les premiers d'abord)</option><option value="date">Classer par date et heure d'inscription (les derniers d'abord)</option></select>
       <select id="fGroup" aria-label="Regrouper par"><option value="ecole">Regrouper par école</option><option value="cycle">Regrouper par cycle</option><option value="niveau">Regrouper par classe / niveau</option><option value="etat">Regrouper par état</option><option value="">Sans regroupement</option></select>
       <div class="exports" id="exp">
@@ -520,9 +520,9 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
       if ((st === "anciens") !== !!(d.supersededBy || draftDup(d))) return false;
       if (st && st !== "anciens" && d.status !== st) return false;
       if (cy && d.fields.cycle !== cy) return false;
-      if (sc === "new" && !d.fields.school_is_new) return false;
-      if (sc === "autres" && (d.fields.school_is_new || PARTNERS[d.fields.school_id])) return false;
-      if (sc && sc !== "new" && sc !== "autres" && d.fields.school_id !== sc) return false;
+      // « Autres écoles » : toutes celles qui ne sont pas partenaires, y compris les écoles saisies hors liste.
+      if (sc === "autres" && PARTNERS[d.fields.school_id] && !d.fields.school_is_new) return false;
+      if (sc && sc !== "autres" && d.fields.school_id !== sc) return false;
       if (!q) return true;
       var f = d.fields;
       return [d.id, f.last_name, f.first_name, f.institution_name, f.city, f.email, f.phone, value(d, "level")].join(" ").toLowerCase().indexOf(q) >= 0;
@@ -1034,7 +1034,7 @@ dt{color:var(--muted)}dd{margin:0;font-weight:500;overflow-wrap:anywhere;white-s
   function schoolForName(rows) {
     var f = rows[0].fields, one = rows.every(function (d) { return d.fields.institution_name === f.institution_name; });
     if (one && f.institution_name) return slug(PARTNERS[f.school_id] ? PARTNERS[f.school_id].split(" (")[0] : f.institution_name);
-    return { autres: "autres-ecoles", "new": "ecoles-a-verifier" }[$("fSchool").value] || "toutes-ecoles";
+    return { autres: "autres-ecoles" }[$("fSchool").value] || "toutes-ecoles";
   }
   async function runExport(id, label, action, build) {
     busy("Préparation…");
