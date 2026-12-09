@@ -7,6 +7,6 @@
  */
 (function (root) {
   root.ZTF_ECOLES_FERMEES = [
-    "enset-de-douala", // ENSET Douala — candidatures closes
+    "enset-de-douala", // ENSET Douala — candidatures clôturées
   ];
 })(typeof window !== "undefined" ? window : globalThis);

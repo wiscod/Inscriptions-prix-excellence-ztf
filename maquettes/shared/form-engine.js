@@ -928,7 +928,7 @@
     var s = document.createElement("style"); s.textContent = css; document.head.insertBefore(s, document.head.firstChild);
   }
 
-  /** Remplace le formulaire par la page « candidatures closes » (école fermée). */
+  /** Remplace le formulaire par la page « candidatures clôturées » (école fermée). */
   function showClosedPage() {
     injectBaseStyles();
     $$("[data-ztf-hide-on-success]").forEach(function (n) { n.hidden = true; });
@@ -939,7 +939,7 @@
       box.className = "closed";
       box.setAttribute("data-ztf-closed", "");
       box.setAttribute("role", "status");
-      box.innerHTML = '<h2 data-i18n="a.cd.closed"></h2><p data-i18n="e.closed.text"></p>';
+      box.innerHTML = '<h2 data-i18n="e.closed.title"></h2><p data-i18n="e.closed.text"></p>';
       host.appendChild(box);
     }
     function paintClosed() {

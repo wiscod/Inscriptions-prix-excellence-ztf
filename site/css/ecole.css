@@ -41,7 +41,7 @@ html[lang=en] .facts .l:after{content:":"}
 .facts .v{font-weight:800;font-variant-numeric:tabular-nums}
 .tbd{font-weight:700;font-style:italic;color:var(--red-d)}
 
-/* Page « candidatures closes » (école dont l'identifiant figure dans ZTF_ECOLES_FERMEES) */
+/* Page « candidatures clôturées » (école dont l'identifiant figure dans ZTF_ECOLES_FERMEES) */
 .closed{text-align:center;padding:48px 12px 36px}
 .closed h2{margin:0 0 12px;font-family:Cinzel,serif;font-weight:900;font-size:clamp(1.4rem,3vw,1.9rem);color:var(--navy);text-wrap:balance}
 .closed p{margin:0 auto;max-width:34em;color:var(--muted);font-size:1rem;line-height:1.55;text-wrap:pretty}
