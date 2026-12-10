@@ -121,27 +121,6 @@ export default {
         return json({ token: makeToken({ u: a.username, v: a.version }), user: publicAccount(a) });
       }
 
-      /* ---------- TEMPORAIRE (2026-12-10) : 6 dossiers FMSB enregistrés à l'ENSPY par erreur de lien. À retirer. ---------- */
-      if (seg[0] === "tmp-fmsb-2026-12-10" && m === "POST") {
-        const r = await requireUser(req, "gestionnaire"); if (r.error) return r.error;
-        const ENSPY = "ecole-nationale-superieure-polytechnique-de-yaounde-polytechnique";
-        const FMSB = { school_id: "faculte-de-medecine-et-des-sciences-biomedicales-de-luniversite-de-yaounde-i",
-          institution_name: "Faculté de médecine et des sciences biomédicales de l’université de Yaoundé I", institution_category: "University", school_is_new: false };
-        const ids = ["ZTF-MXHHW4VR-K25K", "ZTF-MXHIK2JV-USKC", "ZTF-MXHJ6M2I-DYWU", "ZTF-MXHK8AZ2-9BBV", "ZTF-MXHLC3BI-UD6D", "ZTF-MXHMTX67-J5D8"];
-        const out = [];
-        for (const id of ids) {
-          const d = await readJSON(recordPath(id));
-          if (!d) { out.push({ id, result: "introuvable" }); continue; }
-          if (d.fields.school_id === FMSB.school_id) { out.push({ id, result: "déjà FMSB" }); continue; }
-          if (d.fields.school_id !== ENSPY) { out.push({ id, result: "école inattendue", school_id: d.fields.school_id }); continue; }
-          Object.assign(d.fields, FMSB);
-          await writeJSON(recordPath(id), d);
-          await logEvent(r.user, "école corrigée", id, "ENSPY → FMSB (mauvais lien diffusé)");
-          out.push({ id, result: "déplacé vers FMSB" });
-        }
-        return json({ results: out });
-      }
-
       /* ---------- Dossiers ---------- */
       if (seg[0] === "dossiers") {
         const id = seg[1];
