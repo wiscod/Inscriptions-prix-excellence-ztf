@@ -174,6 +174,11 @@ window.ZTF_I18N = {
     "Les candidatures pour cette école sont maintenant clôturées. Merci de votre intérêt pour le Prix d'Excellence ZTF.",
     "Applications for this school are now closed. Thank you for your interest in the ZTF Excellence Award."
   ],
+  "all.closed.title": ["Candidatures closes", "Applications closed"],
+  "all.closed.text": [
+    "Les candidatures au Prix d'Excellence ZTF sont closes. Le site n'accepte plus de nouveaux dossiers, et les dossiers déjà envoyés ne peuvent plus être modifiés. Merci de votre intérêt.",
+    "Applications for the ZTF Excellence Award are closed. No new applications are accepted, and applications already submitted can no longer be edited. Thank you for your interest."
+  ],
   "auditions.done": ["Auditions terminées", "Auditions completed"],
   "auditions.done.school": ["Les auditions sont terminées pour cette école.", "Auditions for this school are completed."],
   "auditions.closed.school": ["Les auditions sont terminées et les candidatures pour cette école sont clôturées.", "Auditions are completed and applications for this school are closed."],
