@@ -20,6 +20,11 @@ export default {
   async fetch(req) {
     if (req.method !== "POST") return fail("Méthode non autorisée.", 405);
 
+    // Fermeture générale des candidatures (maquettes/shared/ecoles-fermees.js).
+    if (globalThis.ZTF_CANDIDATURES_CLOSES) {
+      return json({ error: "Les candidatures au Prix d'Excellence ZTF sont closes.", error_en: "Applications for the ZTF Excellence Award are closed." }, 403);
+    }
+
     const deadline = process.env.DEADLINE;
     if (deadline && Date.now() > new Date(deadline).getTime()) return fail("La date limite de candidature est dépassée.", 403);
 

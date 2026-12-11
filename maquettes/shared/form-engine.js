@@ -221,7 +221,7 @@
   }
   /* Écoles fermées : maquettes/shared/ecoles-fermees.js (ZTF_ECOLES_FERMEES), ou drapeau page ZTF_APPLICATIONS_CLOSED. */
   function schoolClosed(id) {
-    if (window.ZTF_APPLICATIONS_CLOSED) return true;
+    if (window.ZTF_APPLICATIONS_CLOSED || window.ZTF_CANDIDATURES_CLOSES) return true;
     var list = window.ZTF_ECOLES_FERMEES || [];
     return !!(id && list.indexOf(id) !== -1);
   }
@@ -963,7 +963,8 @@
       box.className = "closed";
       box.setAttribute("data-ztf-closed", "");
       box.setAttribute("role", "status");
-      box.innerHTML = '<h2 data-i18n="e.closed.title"></h2><p data-i18n="e.closed.text"></p>';
+      var k = window.ZTF_CANDIDATURES_CLOSES ? "all.closed" : "e.closed";
+      box.innerHTML = '<h2 data-i18n="' + k + '.title"></h2><p data-i18n="' + k + '.text"></p>';
       host.appendChild(box);
     }
     function paintClosed() {

@@ -7,6 +7,10 @@
  * serveur (globalThis.ZTF_ECOLES_FERMEES).
  */
 (function (root) {
+  // Fermeture générale (11 décembre 2026) : plus aucune candidature, pour toutes les écoles et la page générale.
+  // Le serveur refuse aussi les nouveaux dossiers et la modification des dossiers déjà envoyés.
+  // Pour rouvrir : passer à false, puis redéployer (les listes ci-dessous s'appliquent alors de nouveau).
+  root.ZTF_CANDIDATURES_CLOSES = true;
   root.ZTF_ECOLES_FERMEES = [
     "enset-de-douala", // ENSET Douala — candidatures clôturées
     "universite-des-montagnes-udm-bangante", // UdM — clôturées le 9 décembre 2026 (auditions terminées)

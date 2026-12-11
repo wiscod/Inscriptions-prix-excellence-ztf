@@ -25,6 +25,7 @@ import {
   CHUNK_BYTES, ID_RE, MAX_FILES_PER_FIELD, MIME, USE_R2, checkFile, checkFileCounts, codeHash, deletePaths, editPath, fail, filePath, json,
   missingParts, newToken, normalizeCode, orphanPaths, readJSON, recordPath, safeEqual, segments, signedUrl, tokenHash, writeJSON,
 } from "../../../lib/common.js";
+import "../../../maquettes/shared/ecoles-fermees.js";
 
 const EDIT_TTL = 3 * 3600 * 1000; // temps laissé pour envoyer les nouvelles pièces (les adresses signées valent 2 heures)
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -33,6 +34,10 @@ const same = (a, b) => a.field === b.field && a.index === b.index;
 export default {
   async fetch(req) {
     if (req.method !== "POST") return fail("Méthode non autorisée.", 405);
+    // Fermeture générale (maquettes/shared/ecoles-fermees.js) : plus de modification des dossiers envoyés.
+    if (globalThis.ZTF_CANDIDATURES_CLOSES) {
+      return json({ error: "Les candidatures sont closes : les dossiers ne peuvent plus être modifiés.", error_en: "Applications are closed: submitted applications can no longer be edited." }, 403);
+    }
     const blocked = await blockedResponse(req); if (blocked) return blocked;
     const id = segments(req)[2];
     let body;
