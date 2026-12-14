@@ -947,6 +947,7 @@
       ".ztf-draft button{font:inherit;font-weight:700;background:none;border:0;padding:6px 0;color:inherit;text-decoration:underline;cursor:pointer}" +
       "#ztf-offline{position:fixed;left:0;right:0;top:0;z-index:10000;padding:8px 16px;text-align:center;font:600 13px/1.4 system-ui,sans-serif;background:#8a5a00;color:#fff}" +
       ".closed{text-align:center;padding:48px 12px 36px}.closed h2{margin:0 0 12px;font-family:Cinzel,Georgia,serif;font-weight:900;font-size:clamp(1.4rem,3vw,1.9rem);color:var(--navy,#06104a);text-wrap:balance}" +
+      ".closed .lookup-closed{max-width:30em;margin:28px auto 0;text-align:left}.closed .lookup-closed p{max-width:none}" +
       ".closed p{margin:0 auto;max-width:34em;color:var(--muted,#5d6488);font-size:1rem;line-height:1.55;text-wrap:pretty}" +
       "[hidden]{display:none!important}";
     var s = document.createElement("style"); s.textContent = css; document.head.insertBefore(s, document.head.firstChild);
@@ -966,11 +967,23 @@
       var k = window.ZTF_CANDIDATURES_CLOSES ? "all.closed" : "e.closed";
       box.innerHTML = '<h2 data-i18n="' + k + '.title"></h2><p data-i18n="' + k + '.text"></p>';
       host.appendChild(box);
+      // Fermeture générale : « Déjà inscrit ? » reste là pour retélécharger sa fiche (sans le bouton « Modifier »).
+      var lk = window.ZTF_CANDIDATURES_CLOSES && $("[data-ztf-lookup]");
+      if (lk) {
+        $$("[data-ztf-lookup-edit]", lk).forEach(function (b) { b.parentNode.removeChild(b); });
+        var sm = $("summary", lk); if (sm) sm.setAttribute("data-i18n", "lookup.title.closed");
+        lk.classList.add("lookup-closed");
+        box.appendChild(lk);
+        $$("[data-ztf-lookup-btn]", lk).forEach(function (b) { b.addEventListener("click", lookup); });
+        $$("[data-ztf-lookup-pdf]", lk).forEach(function (b) { b.addEventListener("click", function () { if (found) makePdf(found.rec); }); });
+        var lc = $("#ztf-lookup-code"); if (lc) lc.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); lookup(); } });
+      }
     }
     function paintClosed() {
       document.documentElement.lang = lang === "en" ? "en" : "fr";
       $$("[data-i18n]").forEach(function (n) { paint(n, n.getAttribute("data-i18n"), false); });
       $$("[data-i18n-aria]").forEach(function (n) { n.setAttribute("aria-label", tr(n.getAttribute("data-i18n-aria"))); });
+      $$("[data-i18n-ph]").forEach(function (n) { n.setAttribute("placeholder", tr(n.getAttribute("data-i18n-ph"))); });
       $$("[data-ztf-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-ztf-lang") === lang)); });
     }
     $$("[data-ztf-lang]").forEach(function (b) {
