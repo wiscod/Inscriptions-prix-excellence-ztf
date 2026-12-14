@@ -156,6 +156,7 @@ window.ZTF_I18N = {
   "pdf.error": ["Impossible de créer le PDF. Vérifiez votre connexion.", "Could not create the PDF. Check your connection."],
   "btn.new": ["Envoyer une autre candidature", "Send another application"],
   "lookup.title": ["Déjà inscrit ? Télécharger ou modifier ma fiche de candidature.", "Already registered? Download or edit my application form."],
+  "lookup.title.closed": ["Déjà inscrit ? Retélécharger ma fiche de candidature.", "Already registered? Download my application form again."],
   "lookup.label": ["Identifiant", "Identifier"],
   "lookup.ph": ["Votre identifiant", "Your identifier"],
   "lookup.btn": ["Rechercher", "Search"],
@@ -176,8 +177,8 @@ window.ZTF_I18N = {
   ],
   "all.closed.title": ["Candidatures closes", "Applications closed"],
   "all.closed.text": [
-    "Les candidatures au Prix d'Excellence ZTF sont closes. Le site n'accepte plus de nouveaux dossiers, et les dossiers déjà envoyés ne peuvent plus être modifiés. Merci de votre intérêt.",
-    "Applications for the ZTF Excellence Award are closed. No new applications are accepted, and applications already submitted can no longer be edited. Thank you for your interest."
+    "Les candidatures au Prix d'Excellence ZTF sont closes. Le site n'accepte plus de nouveaux dossiers, et les dossiers déjà envoyés ne peuvent plus être modifiés. Vous pouvez toujours retélécharger votre fiche avec votre identifiant. Merci de votre intérêt.",
+    "Applications for the ZTF Excellence Award are closed. No new applications are accepted, and applications already submitted can no longer be edited. You can still download your form again with your identifier. Thank you for your interest."
   ],
   "auditions.done": ["Auditions terminées", "Auditions completed"],
   "auditions.done.school": ["Les auditions sont terminées pour cette école.", "Auditions for this school are completed."],
